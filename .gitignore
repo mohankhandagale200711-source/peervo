@@ -10,7 +10,10 @@ dist/
 # Environment files
 .env
 .env*
+!.env.example
 server/.env
+server/.env*
+!server/.env.example
 server/uploads/
 
 # Temporary artifacts & builds

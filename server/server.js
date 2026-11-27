@@ -5,7 +5,7 @@ const path = require('path');
 const dotenv = require('dotenv');
 const { Server } = require('socket.io');
 
-dotenv.config();
+dotenv.config({ path: path.join(__dirname, '.env') });
 
 if (!process.env.JWT_SECRET) {
   throw new Error('JWT_SECRET must be configured before starting Peervo.');
@@ -46,7 +46,7 @@ const configuredOrigins = (process.env.CLIENT_URL || '')
   })
   .filter(Boolean);
 const allowedOrigins = [
-  ...(process.env.NODE_ENV === 'production' ? [] : ['http://localhost:5173', 'http://localhost:5174']),
+  ...(process.env.NODE_ENV === 'production' ? [] : ['http://localhost:5173', 'http://localhost:5174', 'http://127.0.0.1:5173', 'http://127.0.0.1:5174']),
   'https://peervo-c51g.vercel.app',
   'https://peervo-1.vercel.app',
   ...configuredOrigins,

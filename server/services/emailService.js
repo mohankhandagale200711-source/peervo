@@ -29,11 +29,60 @@ const createTransporter = () => {
 };
 
 /**
+ * Sends email via Brevo HTTP API (port 443 - works on Render free tier where SMTP is blocked)
+ */
+const sendViaBrevo = async ({ apiKey, senderEmail, toEmail, subject, text, html }) => {
+  const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: {
+      'accept': 'application/json',
+      'content-type': 'application/json',
+      'api-key': apiKey.trim(),
+    },
+    body: JSON.stringify({
+      sender: { name: 'Peervo Verification', email: senderEmail },
+      to: [{ email: toEmail }],
+      subject,
+      textContent: text,
+      htmlContent: html,
+    }),
+  });
+
+  if (!response.ok) {
+    const errBody = await response.text();
+    throw new Error(`Brevo API ${response.status}: ${errBody}`);
+  }
+
+  const data = await response.json();
+  return data.messageId || 'brevo-sent';
+};
+
+/**
+ * Sends email via Google Apps Script HTTPS webhook (uses user's Gmail over port 443)
+ */
+const sendViaWebhook = async ({ webhookUrl, toEmail, subject, text, html }) => {
+  const response = await fetch(webhookUrl.trim(), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ to: toEmail, subject, text, html }),
+  });
+
+  if (!response.ok) {
+    const errBody = await response.text();
+    throw new Error(`Webhook ${response.status}: ${errBody}`);
+  }
+
+  return 'webhook-sent';
+};
+
+/**
  * Sends a 6-digit OTP verification email to user
  */
 const sendOtpEmail = async (toEmail, otpCode, userName = 'Student') => {
   const transporter = createTransporter();
   const senderEmail = getSenderEmail();
+  const brevoApiKey = process.env.BREVO_API_KEY;
+  const emailWebhookUrl = process.env.EMAIL_WEBHOOK_URL;
 
   const htmlTemplate = `
   <!DOCTYPE html>
@@ -92,6 +141,45 @@ const sendOtpEmail = async (toEmail, otpCode, userName = 'Student') => {
   </html>
   `;
 
+  const subject = `🔐 Your Peervo Verification Code: ${otpCode}`;
+  const text = `Your Peervo verification code is: ${otpCode}. It expires in 10 minutes.`;
+
+  // 1. Prefer HTTPS email providers on cloud hosts (Render free tier blocks outbound SMTP ports)
+  if (brevoApiKey && brevoApiKey.trim() && senderEmail) {
+    try {
+      const messageId = await sendViaBrevo({
+        apiKey: brevoApiKey,
+        senderEmail,
+        toEmail,
+        subject,
+        text,
+        html: htmlTemplate,
+      });
+      console.log(`✅ Verification email sent via Brevo to ${toEmail} (Message ID: ${messageId})`);
+      return { success: true, messageId };
+    } catch (error) {
+      console.error(`❌ Brevo failed for ${toEmail}:`, error.message);
+      return { success: false, error: error.message };
+    }
+  }
+
+  if (emailWebhookUrl && emailWebhookUrl.trim()) {
+    try {
+      const messageId = await sendViaWebhook({
+        webhookUrl: emailWebhookUrl,
+        toEmail,
+        subject,
+        text,
+        html: htmlTemplate,
+      });
+      console.log(`✅ Verification email sent via Webhook to ${toEmail}`);
+      return { success: true, messageId };
+    } catch (error) {
+      console.error(`❌ Email webhook failed for ${toEmail}:`, error.message);
+      return { success: false, error: error.message };
+    }
+  }
+
   if (!transporter) {
     if (process.env.NODE_ENV !== 'production') {
       console.log(`📨 [EMAIL SIMULATION] Verification OTP for ${toEmail}: ${otpCode}`);
@@ -103,8 +191,8 @@ const sendOtpEmail = async (toEmail, otpCode, userName = 'Student') => {
     const info = await transporter.sendMail({
       from: `"Peervo Verification" <${senderEmail}>`,
       to: toEmail,
-      subject: `🔐 Your Peervo Verification Code: ${otpCode}`,
-      text: `Your Peervo verification code is: ${otpCode}. It expires in 10 minutes.`,
+      subject,
+      text,
       html: htmlTemplate,
     });
 
