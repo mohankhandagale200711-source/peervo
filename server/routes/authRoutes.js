@@ -6,6 +6,7 @@ const {
   loginUser,
   logoutUser,
   getMe,
+  createSocketToken,
 } = require('../controllers/authController');
 const { protect } = require('../middleware/authMiddleware');
 const { requirePeervoRequest } = require('../middleware/requestHeaderMiddleware');
@@ -18,5 +19,6 @@ router.post('/verify-otp-and-register', requirePeervoRequest, verifyOtpAndRegist
 router.post('/login', requirePeervoRequest, loginUser);
 router.post('/logout', requirePeervoRequest, logoutUser);
 router.get('/me', protect, getMe);
+router.get('/socket-token', protect, createSocketToken);
 
 module.exports = router;

@@ -219,10 +219,23 @@ const getMe = async (req, res) => {
   }
 };
 
+// @desc    Issue a short-lived token for the authenticated Socket.IO handshake
+// @route   GET /api/auth/socket-token
+// @access  Private
+const createSocketToken = (req, res) => {
+  const token = jwt.sign(
+    { id: req.user._id, purpose: 'socket' },
+    process.env.JWT_SECRET,
+    { expiresIn: '1m', audience: 'peervo-socket' }
+  );
+  res.json({ token });
+};
+
 module.exports = {
   sendOtp,
   verifyOtpAndRegister,
   loginUser,
   logoutUser,
   getMe,
+  createSocketToken,
 };

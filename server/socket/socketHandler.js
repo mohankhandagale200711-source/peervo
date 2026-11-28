@@ -11,10 +11,13 @@ const onlineUsers = new Map(); // userId -> Set(socketId)
 const socketHandler = (io) => {
   io.use(async (socket, next) => {
     try {
-      const token = readCookie(socket.handshake.headers.cookie, COOKIE_NAME);
+      const socketToken = socket.handshake.auth?.token;
+      const token = socketToken || readCookie(socket.handshake.headers.cookie, COOKIE_NAME);
       if (!token) return next(new Error('Authentication required'));
 
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      const decoded = socketToken
+        ? jwt.verify(token, process.env.JWT_SECRET, { audience: 'peervo-socket' })
+        : jwt.verify(token, process.env.JWT_SECRET);
       const user = await User.findById(decoded.id).select('_id name email');
       if (!user) return next(new Error('Authentication required'));
 
