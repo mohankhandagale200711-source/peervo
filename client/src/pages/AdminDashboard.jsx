@@ -9,18 +9,36 @@ export default function AdminDashboard() {
   const [stats, setStats] = useState(null);
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   const fetchAdminData = async () => {
     setLoading(true);
+    setLoadError('');
     try {
-      const [statsRes, usersRes] = await Promise.all([
+      const [statsResult, usersResult] = await Promise.allSettled([
         API.get('/admin/stats'),
         API.get('/admin/users'),
       ]);
-      setStats(statsRes.data);
-      setStudents(usersRes.data);
+
+      const errors = [];
+      if (statsResult.status === 'fulfilled') {
+        setStats(statsResult.value.data);
+      } else {
+        errors.push(`Analytics: ${statsResult.reason?.response?.data?.message || statsResult.reason?.message || 'Request failed'}`);
+      }
+
+      if (usersResult.status === 'fulfilled' && Array.isArray(usersResult.value.data)) {
+        setStudents(usersResult.value.data);
+      } else if (usersResult.status === 'fulfilled') {
+        setStudents([]);
+        errors.push('Users: The server returned an unexpected response.');
+      } else {
+        errors.push(`Users: ${usersResult.reason?.response?.data?.message || usersResult.reason?.message || 'Request failed'}`);
+      }
+
+      setLoadError(errors.join(' '));
     } catch (err) {
-      console.error('Error fetching admin data:', err);
+      setLoadError(err?.message || 'Could not load admin data.');
     } finally {
       setLoading(false);
     }
@@ -76,6 +94,13 @@ export default function AdminDashboard() {
           <RefreshCw className="w-3.5 h-3.5" /> Refresh Analytics
         </button>
       </div>
+
+      {loadError && (
+        <div role="alert" className="rounded-2xl border border-rose-500/40 bg-rose-500/10 px-5 py-4 text-sm text-rose-200">
+          <p className="font-bold">Some admin data could not be loaded.</p>
+          <p className="mt-1">{loadError}</p>
+        </div>
+      )}
 
       {/* Analytics Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -146,7 +171,15 @@ export default function AdminDashboard() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/80 font-medium">
-              {students.map((student) => {
+              {students.length === 0 ? (
+                <tr>
+                  <td colSpan="5" className="p-8 text-center text-slate-400">
+                    {loadError
+                      ? 'The user list is unavailable. Check the error message above and refresh after fixing the connection.'
+                      : 'No registered users yet. Accounts appear here after users complete email verification and registration.'}
+                  </td>
+                </tr>
+              ) : students.map((student) => {
                 const isOnline = onlineUsers.includes(student._id);
                 return (
                   <tr key={student._id} className="hover:bg-slate-800/40 transition">
