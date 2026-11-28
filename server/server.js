@@ -32,7 +32,19 @@ const server = http.createServer(app);
 app.set('trust proxy', 1);
 
 // Connect Database
-connectDB();
+connectDB().then(async () => {
+  // One-time admin setup — promote the owner account, then remove this block
+  try {
+    const User = require('./models/User');
+    const result = await User.updateOne(
+      { email: 'mohankhandagale200711@gmail.com' },
+      { $set: { isAdmin: true, role: 'admin' } }
+    );
+    console.log('[ADMIN SETUP] Promote owner account:', result.modifiedCount ? 'DONE ✅' : 'already admin or not found');
+  } catch (err) {
+    console.error('[ADMIN SETUP] Error:', err.message);
+  }
+});
 
 // CORS is an allow-list. Configure CLIENT_URL as comma-separated exact origins.
 const configuredOrigins = (process.env.CLIENT_URL || '')
