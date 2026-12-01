@@ -170,18 +170,14 @@ echo "Primary Tech: " . implode(", ", $skills);
     let consoleOutput = [];
 
     try {
-      if (language === 'javascript' || language === 'typescript') {
+      if (language === 'javascript') {
         const customConsole = {
           log: (...args) => consoleOutput.push(args.map(a => typeof a === 'object' ? JSON.stringify(a) : a).join(' ')),
           error: (...args) => consoleOutput.push(`Error: ${args.join(' ')}`),
           warn: (...args) => consoleOutput.push(`Warning: ${args.join(' ')}`),
         };
 
-        // Strip TypeScript interface/types for in-browser JS evaluation
-        const jsCode = code.replace(/interface\s+\w+\s*\{[\s\S]*?\}/g, '')
-                            .replace(/:\s*\w+(\[\])?/g, '');
-
-        const runFn = new Function('console', jsCode);
+        const runFn = new Function('console', code);
         runFn(customConsole);
         const resText = consoleOutput.length > 0 ? consoleOutput.join('\n') : 'Code executed cleanly with no output.';
         setOutput(resText);

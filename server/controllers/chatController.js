@@ -261,11 +261,28 @@ const sendMessage = async (req, res) => {
 };
 
 const WANDBOX_COMPILERS = {
-  python: 'cpython-head',
-  cpp: 'gcc-head',
-  java: 'openjdk-jdk-22+36',
-  php: 'php-8.3.12',
-  sql: 'sqlite-3.46.1',
+  typescript: ['typescript-5.6.2'],
+  python: ['cpython-3.12.16', 'cpython-3.11.18'],
+  cpp: ['gcc-13.2.0', 'gcc-12.3.0'],
+  java: ['openjdk-jdk-22+36', 'openjdk-jdk-21+35'],
+  php: ['php-8.3.12', 'php-8.2.24'],
+  sql: ['sqlite-3.46.1', 'sqlite-3.46.1'],
+};
+
+const runOnWandbox = async (compiler, code, stdin) => {
+  const response = await fetch('https://wandbox.org/api/compile.json', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ compiler, code, stdin }),
+  });
+  if (!response.ok) {
+    throw new Error(`Execution engine returned ${response.status}`);
+  }
+  const data = await response.json();
+  if (data.program_error && /OCI runtime error|catatonit/i.test(data.program_error)) {
+    throw new Error(data.program_error.trim());
+  }
+  return data;
 };
 
 // @desc    Execute code in sandboxed compiler via Wandbox API
@@ -274,8 +291,8 @@ const WANDBOX_COMPILERS = {
 const executeCode = async (req, res) => {
   try {
     const { language, code, stdin = '' } = req.body;
-    const compiler = WANDBOX_COMPILERS[language];
-    if (!compiler) {
+    const compilers = WANDBOX_COMPILERS[language];
+    if (!compilers) {
       return res.status(400).json({ message: `Unsupported execution language: ${language}` });
     }
     if (typeof code !== 'string' || !code.trim()) {
@@ -285,22 +302,23 @@ const executeCode = async (req, res) => {
     const preparedCode = language === 'java'
       ? code.replace(/\bpublic\s+class\b/, 'class')
       : code;
+    const preparedStdin = typeof stdin === 'string' ? stdin : '';
 
-    const response = await fetch('https://wandbox.org/api/compile.json', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        compiler,
-        code: preparedCode,
-        stdin: typeof stdin === 'string' ? stdin : '',
-      }),
-    });
-
-    if (!response.ok) {
-      return res.status(502).json({ message: `Execution engine returned ${response.status}` });
+    let data;
+    let lastError;
+    for (const compiler of compilers) {
+      try {
+        data = await runOnWandbox(compiler, preparedCode, preparedStdin);
+        break;
+      } catch (err) {
+        lastError = err;
+      }
     }
 
-    const data = await response.json();
+    if (!data) {
+      return res.status(502).json({ message: lastError?.message || 'Execution engine unavailable' });
+    }
+
     const parts = [];
     if (data.compiler_error) parts.push(data.compiler_error.trim());
     if (data.program_output) parts.push(data.program_output.trimEnd());
