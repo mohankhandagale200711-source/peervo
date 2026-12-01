@@ -9,7 +9,7 @@ import { getMediaUrl } from '../utils/urlHelper';
 
 export default function Chat() {
   const { user } = useContext(AuthContext);
-  const { onlineUsers } = useContext(SocketContext);
+  const { socket, onlineUsers } = useContext(SocketContext);
   const location = useLocation();
 
   const [chats, setChats] = useState([]);
@@ -64,6 +64,45 @@ export default function Chat() {
   useEffect(() => {
     fetchChats();
   }, []);
+
+  useEffect(() => {
+    if (!socket) return;
+
+    const updateChatPreview = (incomingMessage, incomingChat) => {
+      const chatId = incomingChat?._id?.toString() || incomingMessage?.chatId?.toString();
+      if (!chatId) return;
+
+      setChats((prev) => {
+        const existingIndex = prev.findIndex((c) => c._id?.toString() === chatId);
+        if (existingIndex === -1) {
+          return incomingChat ? [{ ...incomingChat, lastMessage: incomingMessage }, ...prev] : prev;
+        }
+        const updatedChat = {
+          ...prev[existingIndex],
+          lastMessage: incomingMessage,
+          updatedAt: incomingMessage?.createdAt || new Date().toISOString(),
+        };
+        const remaining = prev.filter((_, idx) => idx !== existingIndex);
+        return [updatedChat, ...remaining];
+      });
+    };
+
+    const handleReceiveMessage = (data) => {
+      updateChatPreview(data.message, data.chat);
+    };
+
+    const handleMessageSent = (sentMsg) => {
+      updateChatPreview(sentMsg);
+    };
+
+    socket.on('receive_message', handleReceiveMessage);
+    socket.on('message_sent', handleMessageSent);
+
+    return () => {
+      socket.off('receive_message', handleReceiveMessage);
+      socket.off('message_sent', handleMessageSent);
+    };
+  }, [socket]);
 
   const openGroupModal = async () => {
     try {

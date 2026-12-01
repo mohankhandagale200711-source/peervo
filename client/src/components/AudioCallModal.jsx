@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef, useContext } from 'react';
 import { SocketContext } from '../context/SocketContext';
 import { AuthContext } from '../context/AuthContext';
-import { Phone, PhoneOff, Mic, MicOff, Volume2, VolumeX, Sparkles, X, PhoneCall } from 'lucide-react';
+import { Phone, PhoneOff, Mic, MicOff, Volume2, VolumeX, X, PhoneCall, AlertCircle } from 'lucide-react';
+import { getMediaUrl } from '../utils/urlHelper';
 
 export default function AudioCallModal({ activeChat, isOpen, onClose }) {
   const { user } = useContext(AuthContext);
@@ -13,18 +14,21 @@ export default function AudioCallModal({ activeChat, isOpen, onClose }) {
   const [callerName, setCallerName] = useState('');
   const [callerSignal, setCallerSignal] = useState(null);
   const [callAccepted, setCallAccepted] = useState(false);
-  const [callEnded, setCallEnded] = useState(false);
   const [isAudioMuted, setIsAudioMuted] = useState(false);
   const [isSpeakerMuted, setIsSpeakerMuted] = useState(false);
+  const [callError, setCallError] = useState('');
 
   const remoteAudioRef = useRef(null);
+  const streamRef = useRef(null);
+  const remoteStreamRef = useRef(null);
   const peerConnectionRef = useRef(null);
+  const pendingCandidatesRef = useRef([]);
   const callChatIdRef = useRef(null);
   const remoteUserIdRef = useRef(null);
 
   const otherUser = activeChat?.isGroup
     ? null
-    : activeChat?.participants?.find((p) => p._id !== user?._id);
+    : activeChat?.participants?.find((p) => p._id?.toString() !== user?._id?.toString());
 
   const rtcConfig = {
     iceServers: [
@@ -34,83 +38,153 @@ export default function AudioCallModal({ activeChat, isOpen, onClose }) {
   };
 
   useEffect(() => {
+    if (remoteAudioRef.current && remoteStreamRef.current) {
+      remoteAudioRef.current.srcObject = remoteStreamRef.current;
+    }
+  }, [isOpen, callAccepted, receivingCall]);
+
+  useEffect(() => {
+    if (isOpen) {
+      setCallError('');
+    }
+  }, [isOpen]);
+
+  const flushPendingCandidates = async (peer) => {
+    while (pendingCandidatesRef.current.length > 0) {
+      const candidate = pendingCandidatesRef.current.shift();
+      try {
+        await peer.addIceCandidate(new RTCIceCandidate(candidate));
+      } catch (err) {
+        console.error('Error flushing queued audio ICE candidate:', err);
+      }
+    }
+  };
+
+  const cleanupCall = (notifyRemote = true) => {
+    if (notifyRemote && socket && remoteUserIdRef.current && callChatIdRef.current) {
+      socket.emit('end_call_audio', { to: remoteUserIdRef.current, chatId: callChatIdRef.current });
+    }
+    if (peerConnectionRef.current) {
+      peerConnectionRef.current.close();
+      peerConnectionRef.current = null;
+    }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+    remoteStreamRef.current = null;
+    pendingCandidatesRef.current = [];
+    remoteUserIdRef.current = null;
+    callChatIdRef.current = null;
+    setStream(null);
+    setCallAccepted(false);
+    setReceivingCall(false);
+    setIsAudioMuted(false);
+    setIsSpeakerMuted(false);
+    setCallError('');
+    onClose();
+  };
+
+  useEffect(() => {
     if (!socket) return;
 
-    socket.on('call_incoming_audio', (data) => {
+    const handleIncomingAudio = (data) => {
+      setCallError('');
       setReceivingCall(true);
       setCaller(data.from);
       setCallerName(data.name);
       setCallerSignal(data.signal);
       callChatIdRef.current = data.chatId;
       remoteUserIdRef.current = data.from;
-    });
+    };
 
-    socket.on('call_accepted_audio', async (signal) => {
+    const handleAcceptedAudio = async (signal) => {
       setCallAccepted(true);
       if (peerConnectionRef.current && signal) {
         try {
           await peerConnectionRef.current.setRemoteDescription(new RTCSessionDescription(signal));
+          await flushPendingCandidates(peerConnectionRef.current);
         } catch (err) {
           console.error('Error setting remote audio description:', err);
+          setCallError('Failed to connect audio stream with peer.');
         }
       }
-    });
+    };
 
-    socket.on('ice_candidate_audio', async (candidate) => {
-      if (peerConnectionRef.current && candidate) {
+    const handleIceAudio = async (candidate) => {
+      if (!candidate) return;
+      const peer = peerConnectionRef.current;
+      if (peer && peer.remoteDescription) {
         try {
-          await peerConnectionRef.current.addIceCandidate(new RTCIceCandidate(candidate));
+          await peer.addIceCandidate(new RTCIceCandidate(candidate));
         } catch (err) {
           console.error('Error adding audio ICE candidate:', err);
         }
+      } else {
+        pendingCandidatesRef.current.push(candidate);
       }
-    });
+    };
 
-    socket.on('call_ended_audio', () => {
-      leaveCall();
-    });
+    const handleEndedAudio = () => {
+      cleanupCall(false);
+    };
+
+    socket.on('call_incoming_audio', handleIncomingAudio);
+    socket.on('call_accepted_audio', handleAcceptedAudio);
+    socket.on('ice_candidate_audio', handleIceAudio);
+    socket.on('call_ended_audio', handleEndedAudio);
 
     return () => {
-      socket.off('call_incoming_audio');
-      socket.off('call_accepted_audio');
-      socket.off('ice_candidate_audio');
-      socket.off('call_ended_audio');
+      socket.off('call_incoming_audio', handleIncomingAudio);
+      socket.off('call_accepted_audio', handleAcceptedAudio);
+      socket.off('ice_candidate_audio', handleIceAudio);
+      socket.off('call_ended_audio', handleEndedAudio);
     };
   }, [socket]);
 
   const startLocalAudioStream = async () => {
     try {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setCallError('Microphone access requires HTTPS or localhost.');
+        return null;
+      }
       const audioStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      streamRef.current = audioStream;
       setStream(audioStream);
       return audioStream;
     } catch (err) {
       console.error('Failed to access microphone:', err);
+      setCallError('Could not access microphone. Please allow browser permissions and try again.');
+      return null;
     }
   };
 
   const callStudentAudio = async () => {
     if (!otherUser || !socket) return;
+    setCallError('');
     callChatIdRef.current = activeChat._id;
     remoteUserIdRef.current = otherUser._id;
 
     const mediaStream = await startLocalAudioStream();
+    if (!mediaStream) return;
+
     const peer = new RTCPeerConnection(rtcConfig);
     peerConnectionRef.current = peer;
 
-    if (mediaStream) {
-      mediaStream.getTracks().forEach((track) => peer.addTrack(track, mediaStream));
-    }
+    mediaStream.getTracks().forEach((track) => peer.addTrack(track, mediaStream));
 
     peer.ontrack = (event) => {
+      const incomingStream = event.streams[0] || new MediaStream([event.track]);
+      remoteStreamRef.current = incomingStream;
       if (remoteAudioRef.current) {
-        remoteAudioRef.current.srcObject = event.streams[0];
+        remoteAudioRef.current.srcObject = incomingStream;
       }
     };
 
     peer.onicecandidate = (event) => {
       if (event.candidate) {
         socket.emit('ice_candidate_audio', {
-          to: otherUser._id,
+          to: remoteUserIdRef.current,
           candidate: event.candidate,
           chatId: callChatIdRef.current,
         });
@@ -130,20 +204,23 @@ export default function AudioCallModal({ activeChat, isOpen, onClose }) {
   };
 
   const answerAudioCall = async () => {
+    setCallError('');
+    const mediaStream = await startLocalAudioStream();
+    if (!mediaStream) return;
+
     setCallAccepted(true);
     setReceivingCall(false);
 
-    const mediaStream = await startLocalAudioStream();
     const peer = new RTCPeerConnection(rtcConfig);
     peerConnectionRef.current = peer;
 
-    if (mediaStream) {
-      mediaStream.getTracks().forEach((track) => peer.addTrack(track, mediaStream));
-    }
+    mediaStream.getTracks().forEach((track) => peer.addTrack(track, mediaStream));
 
     peer.ontrack = (event) => {
+      const incomingStream = event.streams[0] || new MediaStream([event.track]);
+      remoteStreamRef.current = incomingStream;
       if (remoteAudioRef.current) {
-        remoteAudioRef.current.srcObject = event.streams[0];
+        remoteAudioRef.current.srcObject = incomingStream;
       }
     };
 
@@ -159,6 +236,7 @@ export default function AudioCallModal({ activeChat, isOpen, onClose }) {
 
     if (callerSignal) {
       await peer.setRemoteDescription(new RTCSessionDescription(callerSignal));
+      await flushPendingCandidates(peer);
       const answer = await peer.createAnswer();
       await peer.setLocalDescription(answer);
 
@@ -167,34 +245,21 @@ export default function AudioCallModal({ activeChat, isOpen, onClose }) {
   };
 
   const toggleMute = () => {
-    if (stream) {
-      stream.getAudioTracks().forEach((track) => (track.enabled = !track.enabled));
-      setIsAudioMuted(!isAudioMuted);
+    if (streamRef.current) {
+      streamRef.current.getAudioTracks().forEach((track) => (track.enabled = !track.enabled));
+      setIsAudioMuted((prev) => !prev);
     }
   };
 
   const toggleSpeaker = () => {
     if (remoteAudioRef.current) {
       remoteAudioRef.current.muted = !isSpeakerMuted;
-      setIsSpeakerMuted(!isSpeakerMuted);
+      setIsSpeakerMuted((prev) => !prev);
     }
   };
 
   const leaveCall = () => {
-    setCallEnded(true);
-    if (socket && otherUser) {
-      socket.emit('end_call_audio', { to: remoteUserIdRef.current, chatId: callChatIdRef.current });
-    }
-    if (peerConnectionRef.current) {
-      peerConnectionRef.current.close();
-    }
-    if (stream) {
-      stream.getTracks().forEach((track) => track.stop());
-    }
-    setStream(null);
-    setCallAccepted(false);
-    setReceivingCall(false);
-    onClose();
+    cleanupCall(true);
   };
 
   if (!isOpen && !receivingCall) return null;
@@ -224,6 +289,14 @@ export default function AudioCallModal({ activeChat, isOpen, onClose }) {
           </button>
         </div>
 
+        {/* Error Banner */}
+        {callError && (
+          <div className="w-full mb-4 p-3 bg-rose-500/10 border border-rose-500/30 rounded-2xl text-rose-300 text-xs font-semibold flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 flex-shrink-0" />
+            <span>{callError}</span>
+          </div>
+        )}
+
         {/* Incoming Call Alert */}
         {receivingCall && !callAccepted && (
           <div className="w-full bg-emerald-600/20 border border-emerald-500/40 p-4 rounded-2xl flex items-center justify-between mb-4 animate-bounce">
@@ -249,30 +322,31 @@ export default function AudioCallModal({ activeChat, isOpen, onClose }) {
             <div className={`absolute -inset-3 bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full blur opacity-40 ${callAccepted ? 'animate-ping' : ''}`}></div>
             {otherUser?.profilePic ? (
               <img
-                src={otherUser.profilePic}
+                src={getMediaUrl(otherUser.profilePic)}
                 alt=""
                 className="w-24 h-24 rounded-full object-cover border-4 border-slate-800 relative z-10 shadow-2xl"
               />
             ) : (
               <div className="w-24 h-24 rounded-full bg-gradient-to-tr from-emerald-600 to-teal-600 flex items-center justify-center text-white font-extrabold text-2xl border-4 border-slate-800 relative z-10 shadow-2xl">
-                {otherUser?.name?.charAt(0) || 'U'}
+                {(otherUser?.name || callerName || 'U').charAt(0)}
               </div>
             )}
           </div>
 
-          <h4 className="text-lg font-extrabold text-white mt-4">{otherUser?.name || 'Student Peer'}</h4>
+          <h4 className="text-lg font-extrabold text-white mt-4">{otherUser?.name || callerName || 'Student Peer'}</h4>
           <p className="text-xs text-emerald-400 font-semibold mt-1 flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-            {callAccepted ? 'Voice Call Connected' : receivingCall ? 'Incoming Audio Call...' : 'Connecting Audio Stream...'}
+            {callAccepted ? 'Voice Call Connected' : receivingCall ? 'Incoming Audio Call...' : stream ? 'Ringing...' : 'Ready to Call'}
           </p>
         </div>
 
         {/* Action Controls */}
         <div className="flex items-center justify-center gap-4 w-full pt-4 border-t border-slate-800">
-          {!callAccepted && !stream && (
+          {!callAccepted && !stream && !receivingCall && (
             <button
               onClick={callStudentAudio}
-              className="flex items-center gap-2 px-6 py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-2xl shadow-lg shadow-emerald-600/30 transition"
+              disabled={!otherUser || !socket?.connected}
+              className="flex items-center gap-2 px-6 py-3 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold text-xs rounded-2xl shadow-lg shadow-emerald-600/30 transition"
             >
               <Phone className="w-4 h-4" /> Start Audio Call
             </button>

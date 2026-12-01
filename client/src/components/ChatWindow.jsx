@@ -117,20 +117,37 @@ export default function ChatWindow({ activeChat, onBack }) {
     }
   }, [messages, isTyping]);
 
-  const handleSend = (e) => {
+  const handleSend = async (e) => {
     e.preventDefault();
-    if (!newMessage.trim() || !activeChat) return;
+    const trimmedText = newMessage.trim();
+    if (!trimmedText || !activeChat) return;
 
-    if (socket) {
+    setNewMessage('');
+
+    if (socket?.connected) {
       socket.emit('send_message', {
         chatId: activeChat._id,
         senderId: user._id,
-        text: newMessage,
+        text: trimmedText,
       });
       socket.emit('stop_typing', activeChat._id);
+      return;
     }
 
-    setNewMessage('');
+    try {
+      const res = await API.post('/chat/message', {
+        chatId: activeChat._id,
+        text: trimmedText,
+      });
+      setMessages((prev) => {
+        const exists = prev.some((m) => m._id?.toString() === res.data?._id?.toString());
+        if (exists) return prev;
+        return [...prev, res.data];
+      });
+    } catch (err) {
+      console.error('Failed to send message:', err);
+      setNewMessage(trimmedText);
+    }
   };
 
   const handleInputChange = (e) => {
@@ -222,16 +239,18 @@ export default function ChatWindow({ activeChat, onBack }) {
 
           <button
             onClick={() => setIsAudioModalOpen(true)}
-            className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-600/30 transition"
-            title="Start WebRTC Live Audio Voice Call"
+            disabled={activeChat.isGroup || !otherUser}
+            className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white shadow-md shadow-emerald-600/30 transition"
+            title={activeChat.isGroup ? 'Audio call is available in 1-on-1 chats' : 'Start WebRTC Live Audio Voice Call'}
           >
             <Phone className="w-4 h-4" />
           </button>
 
           <button
             onClick={() => setIsVideoModalOpen(true)}
-            className="p-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white shadow-md shadow-indigo-600/30 transition"
-            title="Start WebRTC Live Video Call & Screen Share"
+            disabled={activeChat.isGroup || !otherUser}
+            className="p-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white shadow-md shadow-indigo-600/30 transition"
+            title={activeChat.isGroup ? 'Video call is available in 1-on-1 chats' : 'Start WebRTC Live Video Call & Screen Share'}
           >
             <Video className="w-4 h-4" />
           </button>

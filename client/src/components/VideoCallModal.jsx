@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useContext } from 'react';
 import { SocketContext } from '../context/SocketContext';
 import { AuthContext } from '../context/AuthContext';
-import { Video, VideoOff, Mic, MicOff, Monitor, PhoneOff, Sparkles, X, PhoneCall } from 'lucide-react';
+import { Video, VideoOff, Mic, MicOff, Monitor, PhoneOff, Sparkles, X, PhoneCall, AlertCircle } from 'lucide-react';
 
 export default function VideoCallModal({ activeChat, isOpen, onClose }) {
   const { user } = useContext(AuthContext);
@@ -17,16 +17,20 @@ export default function VideoCallModal({ activeChat, isOpen, onClose }) {
   const [isAudioMuted, setIsAudioMuted] = useState(false);
   const [isVideoOff, setIsVideoOff] = useState(false);
   const [isScreenSharing, setIsScreenSharing] = useState(false);
+  const [callError, setCallError] = useState('');
 
   const myVideoRef = useRef(null);
   const userVideoRef = useRef(null);
+  const streamRef = useRef(null);
+  const remoteStreamRef = useRef(null);
   const peerConnectionRef = useRef(null);
+  const pendingCandidatesRef = useRef([]);
   const callChatIdRef = useRef(null);
   const remoteUserIdRef = useRef(null);
 
   const otherUser = activeChat?.isGroup
     ? null
-    : activeChat?.participants?.find((p) => p._id !== user?._id);
+    : activeChat?.participants?.find((p) => p._id?.toString() !== user?._id?.toString());
 
   // Configuration for WebRTC ICE Servers (STUN)
   const rtcConfig = {
@@ -36,59 +40,131 @@ export default function VideoCallModal({ activeChat, isOpen, onClose }) {
     ],
   };
 
+  const attachStreams = () => {
+    if (myVideoRef.current && streamRef.current) {
+      myVideoRef.current.srcObject = streamRef.current;
+    }
+    if (userVideoRef.current && remoteStreamRef.current) {
+      userVideoRef.current.srcObject = remoteStreamRef.current;
+    }
+  };
+
+  useEffect(() => {
+    attachStreams();
+  }, [isOpen, callAccepted, receivingCall, stream]);
+
+  useEffect(() => {
+    if (isOpen) {
+      setCallEnded(false);
+      setCallError('');
+    }
+  }, [isOpen]);
+
+  const flushPendingCandidates = async (peer) => {
+    while (pendingCandidatesRef.current.length > 0) {
+      const candidate = pendingCandidatesRef.current.shift();
+      try {
+        await peer.addIceCandidate(new RTCIceCandidate(candidate));
+      } catch (err) {
+        console.error('Error flushing queued ICE candidate:', err);
+      }
+    }
+  };
+
+  const cleanupCall = (notifyRemote = true) => {
+    setCallEnded(true);
+    if (notifyRemote && socket && remoteUserIdRef.current && callChatIdRef.current) {
+      socket.emit('end_call', { to: remoteUserIdRef.current, chatId: callChatIdRef.current });
+    }
+    if (peerConnectionRef.current) {
+      peerConnectionRef.current.close();
+      peerConnectionRef.current = null;
+    }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+    remoteStreamRef.current = null;
+    pendingCandidatesRef.current = [];
+    remoteUserIdRef.current = null;
+    callChatIdRef.current = null;
+    setStream(null);
+    setCallAccepted(false);
+    setReceivingCall(false);
+    setIsScreenSharing(false);
+    setIsAudioMuted(false);
+    setIsVideoOff(false);
+    setCallError('');
+    onClose();
+  };
+
   useEffect(() => {
     if (!socket) return;
 
-    // Listen for incoming call
-    socket.on('call_incoming', (data) => {
+    const handleIncomingCall = (data) => {
+      setCallEnded(false);
+      setCallError('');
       setReceivingCall(true);
       setCaller(data.from);
       setCallerName(data.name);
       setCallerSignal(data.signal);
       callChatIdRef.current = data.chatId;
       remoteUserIdRef.current = data.from;
-    });
+    };
 
-    // Listen for call accepted
-    socket.on('call_accepted', async (signal) => {
+    const handleCallAccepted = async (signal) => {
       setCallAccepted(true);
       if (peerConnectionRef.current && signal) {
         try {
           await peerConnectionRef.current.setRemoteDescription(new RTCSessionDescription(signal));
+          await flushPendingCandidates(peerConnectionRef.current);
         } catch (err) {
           console.error('Error setting remote description:', err);
+          setCallError('Failed to connect video stream with peer.');
         }
       }
-    });
+    };
 
-    // Listen for ICE Candidates
-    socket.on('ice_candidate', async (candidate) => {
-      if (peerConnectionRef.current && candidate) {
+    const handleIceCandidate = async (candidate) => {
+      if (!candidate) return;
+      const peer = peerConnectionRef.current;
+      if (peer && peer.remoteDescription) {
         try {
-          await peerConnectionRef.current.addIceCandidate(new RTCIceCandidate(candidate));
+          await peer.addIceCandidate(new RTCIceCandidate(candidate));
         } catch (err) {
           console.error('Error adding ICE candidate:', err);
         }
+      } else {
+        pendingCandidatesRef.current.push(candidate);
       }
-    });
+    };
 
-    // Listen for ended call
-    socket.on('call_ended', () => {
-      leaveCall();
-    });
+    const handleCallEnded = () => {
+      cleanupCall(false);
+    };
+
+    socket.on('call_incoming', handleIncomingCall);
+    socket.on('call_accepted', handleCallAccepted);
+    socket.on('ice_candidate', handleIceCandidate);
+    socket.on('call_ended', handleCallEnded);
 
     return () => {
-      socket.off('call_incoming');
-      socket.off('call_accepted');
-      socket.off('ice_candidate');
-      socket.off('call_ended');
+      socket.off('call_incoming', handleIncomingCall);
+      socket.off('call_accepted', handleCallAccepted);
+      socket.off('ice_candidate', handleIceCandidate);
+      socket.off('call_ended', handleCallEnded);
     };
   }, [socket]);
 
   // Start Local Media Stream (Camera & Mic)
   const startLocalStream = async () => {
     try {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setCallError('Camera and microphone access requires HTTPS or localhost.');
+        return null;
+      }
       const currentStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      streamRef.current = currentStream;
       setStream(currentStream);
       if (myVideoRef.current) {
         myVideoRef.current.srcObject = currentStream;
@@ -96,43 +172,45 @@ export default function VideoCallModal({ activeChat, isOpen, onClose }) {
       return currentStream;
     } catch (err) {
       console.error('Failed to access camera/mic:', err);
+      setCallError('Could not access camera/microphone. Please allow browser permissions and try again.');
+      return null;
     }
   };
 
   // Initiate Call
   const callStudent = async () => {
     if (!otherUser || !socket) return;
+    setCallError('');
+    setCallEnded(false);
     callChatIdRef.current = activeChat._id;
     remoteUserIdRef.current = otherUser._id;
 
     const mediaStream = await startLocalStream();
+    if (!mediaStream) return;
+
     const peer = new RTCPeerConnection(rtcConfig);
     peerConnectionRef.current = peer;
 
-    // Add local tracks to peer connection
-    if (mediaStream) {
-      mediaStream.getTracks().forEach((track) => peer.addTrack(track, mediaStream));
-    }
+    mediaStream.getTracks().forEach((track) => peer.addTrack(track, mediaStream));
 
-    // Handle remote track arriving
     peer.ontrack = (event) => {
+      const incomingStream = event.streams[0] || new MediaStream([event.track]);
+      remoteStreamRef.current = incomingStream;
       if (userVideoRef.current) {
-        userVideoRef.current.srcObject = event.streams[0];
+        userVideoRef.current.srcObject = incomingStream;
       }
     };
 
-    // Handle ICE Candidates
     peer.onicecandidate = (event) => {
       if (event.candidate) {
         socket.emit('ice_candidate', {
-          to: otherUser._id,
+          to: remoteUserIdRef.current,
           candidate: event.candidate,
           chatId: callChatIdRef.current,
         });
       }
     };
 
-    // Create SDP Offer
     const offer = await peer.createOffer();
     await peer.setLocalDescription(offer);
 
@@ -147,20 +225,24 @@ export default function VideoCallModal({ activeChat, isOpen, onClose }) {
 
   // Answer Incoming Call
   const answerCall = async () => {
+    setCallError('');
+    setCallEnded(false);
+    const mediaStream = await startLocalStream();
+    if (!mediaStream) return;
+
     setCallAccepted(true);
     setReceivingCall(false);
 
-    const mediaStream = await startLocalStream();
     const peer = new RTCPeerConnection(rtcConfig);
     peerConnectionRef.current = peer;
 
-    if (mediaStream) {
-      mediaStream.getTracks().forEach((track) => peer.addTrack(track, mediaStream));
-    }
+    mediaStream.getTracks().forEach((track) => peer.addTrack(track, mediaStream));
 
     peer.ontrack = (event) => {
+      const incomingStream = event.streams[0] || new MediaStream([event.track]);
+      remoteStreamRef.current = incomingStream;
       if (userVideoRef.current) {
-        userVideoRef.current.srcObject = event.streams[0];
+        userVideoRef.current.srcObject = incomingStream;
       }
     };
 
@@ -176,6 +258,7 @@ export default function VideoCallModal({ activeChat, isOpen, onClose }) {
 
     if (callerSignal) {
       await peer.setRemoteDescription(new RTCSessionDescription(callerSignal));
+      await flushPendingCandidates(peer);
       const answer = await peer.createAnswer();
       await peer.setLocalDescription(answer);
 
@@ -185,17 +268,17 @@ export default function VideoCallModal({ activeChat, isOpen, onClose }) {
 
   // Toggle Mute Audio
   const toggleMute = () => {
-    if (stream) {
-      stream.getAudioTracks().forEach((track) => (track.enabled = !track.enabled));
-      setIsAudioMuted(!isAudioMuted);
+    if (streamRef.current) {
+      streamRef.current.getAudioTracks().forEach((track) => (track.enabled = !track.enabled));
+      setIsAudioMuted((prev) => !prev);
     }
   };
 
   // Toggle Video Camera
   const toggleVideo = () => {
-    if (stream) {
-      stream.getVideoTracks().forEach((track) => (track.enabled = !track.enabled));
-      setIsVideoOff(!isVideoOff);
+    if (streamRef.current) {
+      streamRef.current.getVideoTracks().forEach((track) => (track.enabled = !track.enabled));
+      setIsVideoOff((prev) => !prev);
     }
   };
 
@@ -207,7 +290,7 @@ export default function VideoCallModal({ activeChat, isOpen, onClose }) {
         const videoTrack = screenStream.getVideoTracks()[0];
 
         if (peerConnectionRef.current) {
-          const sender = peerConnectionRef.current.getSenders().find((s) => s.track.kind === 'video');
+          const sender = peerConnectionRef.current.getSenders().find((s) => s.track?.kind === 'video');
           if (sender) sender.replaceTrack(videoTrack);
         }
 
@@ -227,31 +310,18 @@ export default function VideoCallModal({ activeChat, isOpen, onClose }) {
   };
 
   const stopScreenShare = () => {
-    if (stream && peerConnectionRef.current) {
-      const videoTrack = stream.getVideoTracks()[0];
-      const sender = peerConnectionRef.current.getSenders().find((s) => s.track.kind === 'video');
-      if (sender) sender.replaceTrack(videoTrack);
-      if (myVideoRef.current) myVideoRef.current.srcObject = stream;
+    if (streamRef.current && peerConnectionRef.current) {
+      const videoTrack = streamRef.current.getVideoTracks()[0];
+      const sender = peerConnectionRef.current.getSenders().find((s) => s.track?.kind === 'video');
+      if (sender && videoTrack) sender.replaceTrack(videoTrack);
+      if (myVideoRef.current) myVideoRef.current.srcObject = streamRef.current;
     }
     setIsScreenSharing(false);
   };
 
   // End Call & Cleanup
   const leaveCall = () => {
-    setCallEnded(true);
-    if (socket && otherUser) {
-      socket.emit('end_call', { to: remoteUserIdRef.current, chatId: callChatIdRef.current });
-    }
-    if (peerConnectionRef.current) {
-      peerConnectionRef.current.close();
-    }
-    if (stream) {
-      stream.getTracks().forEach((track) => track.stop());
-    }
-    setStream(null);
-    setCallAccepted(false);
-    setReceivingCall(false);
-    onClose();
+    cleanupCall(true);
   };
 
   if (!isOpen && !receivingCall) return null;
@@ -270,7 +340,7 @@ export default function VideoCallModal({ activeChat, isOpen, onClose }) {
                 WebRTC Live Video & Pair Programming
               </h3>
               <p className="text-xs text-slate-400">
-                {otherUser ? `Calling ${otherUser.name}` : 'Peer-to-Peer Stream'}
+                {otherUser ? `Calling ${otherUser.name}` : callerName ? `Call with ${callerName}` : 'Peer-to-Peer Stream'}
               </p>
             </div>
           </div>
@@ -279,6 +349,14 @@ export default function VideoCallModal({ activeChat, isOpen, onClose }) {
             <X className="w-5 h-5" />
           </button>
         </div>
+
+        {/* Error Banner */}
+        {callError && (
+          <div className="mb-4 p-3 bg-rose-500/10 border border-rose-500/30 rounded-2xl text-rose-300 text-xs font-semibold flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 flex-shrink-0" />
+            <span>{callError}</span>
+          </div>
+        )}
 
         {/* Incoming Call Notification */}
         {receivingCall && !callAccepted && (
@@ -321,7 +399,7 @@ export default function VideoCallModal({ activeChat, isOpen, onClose }) {
             )}
             {callAccepted && (
               <span className="absolute bottom-3 left-3 bg-slate-900/80 backdrop-blur text-slate-200 px-3 py-1 rounded-lg text-xs font-semibold">
-                {otherUser?.name || 'Peer'}
+                {otherUser?.name || callerName || 'Peer'}
               </span>
             )}
           </div>
@@ -329,10 +407,11 @@ export default function VideoCallModal({ activeChat, isOpen, onClose }) {
 
         {/* Video Call Controls Bar */}
         <div className="flex items-center justify-center gap-3 pt-3 border-t border-slate-800">
-          {!callAccepted && !stream && (
+          {!callAccepted && !stream && !receivingCall && (
             <button
               onClick={callStudent}
-              className="flex items-center gap-2 px-6 py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-2xl shadow-lg shadow-indigo-600/30 transition"
+              disabled={!otherUser || !socket?.connected}
+              className="flex items-center gap-2 px-6 py-3 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-bold rounded-2xl shadow-lg shadow-indigo-600/30 transition"
             >
               <Video className="w-4 h-4" /> Start Video Stream
             </button>

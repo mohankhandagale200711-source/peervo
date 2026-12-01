@@ -195,7 +195,7 @@ const fetchMessages = async (req, res) => {
 
     // Also mark corresponding message notifications as read for current user
     await Notification.updateMany(
-      { userId: req.user._id, type: 'message', relatedId: chatId, read: false },
+      { userId: req.user._id, type: 'message', 'itemRef.itemId': chatId, read: false },
       { $set: { read: true } }
     );
 
@@ -242,6 +242,17 @@ const sendMessage = async (req, res) => {
     });
 
     await Chat.findByIdAndUpdate(chatId, { lastMessage: message._id });
+
+    const io = req.app.get('io');
+    if (io) {
+      io.to(chatId.toString()).emit('receive_message', { message, chat: message.chatId });
+      for (const participant of chatRecord.participants) {
+        const participantId = participant.toString();
+        if (participantId !== req.user._id.toString()) {
+          io.to(participantId).emit('receive_message', { message, chat: message.chatId });
+        }
+      }
+    }
 
     res.json(message);
   } catch (error) {
