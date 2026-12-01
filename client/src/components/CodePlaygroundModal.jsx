@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useContext } from 'react';
 import { SocketContext } from '../context/SocketContext';
 import { AuthContext } from '../context/AuthContext';
+import API from '../services/api';
 import { Code2, Play, RefreshCw, X, Sparkles, Terminal, Copy, Check } from 'lucide-react';
 
 export default function CodePlaygroundModal({ activeChat, isOpen, onClose }) {
@@ -9,6 +10,7 @@ export default function CodePlaygroundModal({ activeChat, isOpen, onClose }) {
 
   const [language, setLanguage] = useState('javascript');
   const [code, setCode] = useState('');
+  const [stdin, setStdin] = useState('');
   const [output, setOutput] = useState('');
   const [copied, setCopied] = useState(false);
   const [isRunning, setIsRunning] = useState(false);
@@ -163,7 +165,7 @@ echo "Primary Tech: " . implode(", ", $skills);
     }
   };
 
-  const handleRunCode = () => {
+  const handleRunCode = async () => {
     setIsRunning(true);
     let consoleOutput = [];
 
@@ -195,19 +197,28 @@ echo "Primary Tech: " . implode(", ", $skills);
         }
       } else if (language === 'html') {
         setOutput('Rendered HTML/CSS Preview below.');
-      } else if (language === 'python') {
-        setOutput(`[Python 3 Engine Output]:\nTwo Sum Result: [0, 1]\nExecution complete (0.04s).`);
-      } else if (language === 'cpp') {
-        setOutput(`[C++ GCC Compiler Output]:\n🚀 Peervo C++ Execution Engine\nSum of array elements: 150\nProcess finished with exit code 0.`);
-      } else if (language === 'java') {
-        setOutput(`[Java OpenJDK Output]:\n☕ Peervo Java Execution Engine\nProcessing student portfolio for: Sarah Chen\nBUILD SUCCESSFUL.`);
-      } else if (language === 'sql') {
-        setOutput(`[SQL Query Output]:\n1 | Alex Morgan | 3.9\n2 | Sarah Chen   | 4.0\n(2 rows returned).`);
-      } else if (language === 'php') {
-        setOutput(`[PHP 8 Engine Output]:\nStudent: Jordan Smith\nPrimary Tech: PHP, Laravel, MySQL`);
+      } else {
+        setOutput('Running on compiler...');
+        const res = await API.post('/chat/execute-code', {
+          language,
+          code,
+          stdin,
+        });
+        const resText = res.data?.output || 'No output.';
+        setOutput(resText);
+
+        if (socket && activeChat) {
+          socket.emit('code_run', {
+            chatId: activeChat._id,
+            output: resText,
+            code,
+            language,
+            senderId: user._id,
+          });
+        }
       }
     } catch (err) {
-      setOutput(`Syntax Error: ${err.message}`);
+      setOutput(`Execution Error: ${err.response?.data?.message || err.message}`);
     } finally {
       setIsRunning(false);
     }
@@ -307,9 +318,25 @@ echo "Primary Tech: " . implode(", ", $skills);
                 className="w-full h-full bg-white rounded-b-2xl border-none"
               />
             ) : (
-              <pre className="flex-1 p-4 text-emerald-400 font-mono text-xs sm:text-sm overflow-y-auto whitespace-pre-wrap leading-relaxed">
-                {output || '// Click Run Code to execute and view output...'}
-              </pre>
+              <div className="flex-1 flex flex-col overflow-hidden">
+                {['python', 'cpp', 'java', 'sql', 'php'].includes(language) && (
+                  <div className="px-4 py-2 border-b border-slate-800 bg-slate-900/40">
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                      Program Input (stdin) — optional
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={stdin}
+                      onChange={(e) => setStdin(e.target.value)}
+                      placeholder="Enter inputs separated by spaces or new lines (e.g. 5 10)"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-200 focus:outline-none focus:border-indigo-500 resize-none"
+                    />
+                  </div>
+                )}
+                <pre className="flex-1 p-4 text-emerald-400 font-mono text-xs sm:text-sm overflow-y-auto whitespace-pre-wrap leading-relaxed">
+                  {output || '// Click Run Code to execute and view output...'}
+                </pre>
+              </div>
             )}
           </div>
         </div>

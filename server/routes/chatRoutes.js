@@ -6,6 +6,7 @@ const {
   createGroupChat,
   fetchMessages,
   sendMessage,
+  executeCode,
 } = require('../controllers/chatController');
 const { protect } = require('../middleware/authMiddleware');
 
@@ -18,5 +19,6 @@ router.route('/')
 router.post('/group', createGroupChat);
 router.get('/messages/:chatId', fetchMessages);
 router.post('/message', sendMessage);
+router.post('/execute-code', executeCode);
 
 module.exports = router;

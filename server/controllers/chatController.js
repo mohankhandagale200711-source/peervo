@@ -260,10 +260,70 @@ const sendMessage = async (req, res) => {
   }
 };
 
+const WANDBOX_COMPILERS = {
+  python: 'cpython-head',
+  cpp: 'gcc-head',
+  java: 'openjdk-jdk-22+36',
+  php: 'php-8.3.12',
+  sql: 'sqlite-3.46.1',
+};
+
+// @desc    Execute code in sandboxed compiler via Wandbox API
+// @route   POST /api/chat/execute-code
+// @access  Private
+const executeCode = async (req, res) => {
+  try {
+    const { language, code, stdin = '' } = req.body;
+    const compiler = WANDBOX_COMPILERS[language];
+    if (!compiler) {
+      return res.status(400).json({ message: `Unsupported execution language: ${language}` });
+    }
+    if (typeof code !== 'string' || !code.trim()) {
+      return res.status(400).json({ message: 'Code is required' });
+    }
+
+    const preparedCode = language === 'java'
+      ? code.replace(/\bpublic\s+class\b/, 'class')
+      : code;
+
+    const response = await fetch('https://wandbox.org/api/compile.json', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        compiler,
+        code: preparedCode,
+        stdin: typeof stdin === 'string' ? stdin : '',
+      }),
+    });
+
+    if (!response.ok) {
+      return res.status(502).json({ message: `Execution engine returned ${response.status}` });
+    }
+
+    const data = await response.json();
+    const parts = [];
+    if (data.compiler_error) parts.push(data.compiler_error.trim());
+    if (data.program_output) parts.push(data.program_output.trimEnd());
+    if (data.program_error) parts.push(data.program_error.trim());
+
+    const output = parts.length > 0
+      ? parts.join('\n')
+      : (data.status === '0' ? 'Program finished with exit code 0 (no output).' : `Exited with status ${data.status}`);
+
+    res.json({
+      output,
+      isError: data.status !== '0' || Boolean(data.compiler_error),
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message || 'Code execution failed' });
+  }
+};
+
 module.exports = {
   accessChat,
   fetchChats,
   createGroupChat,
   fetchMessages,
   sendMessage,
+  executeCode,
 };
