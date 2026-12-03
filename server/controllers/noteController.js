@@ -74,14 +74,15 @@ const getNotesByCourse = async (req, res) => {
 // @access  Public
 const searchNotes = async (req, res) => {
   try {
-    const { q, course, tag, sort } = req.query;
+    const { q, query: searchParam, course, tag, sort } = req.query;
+    const searchText = q || searchParam;
     let query = {};
 
-    if (q) {
+    if (searchText) {
       query.$or = [
-        { title: { $regex: q, $options: 'i' } },
-        { course: { $regex: q, $options: 'i' } },
-        { tags: { $regex: q, $options: 'i' } },
+        { title: { $regex: searchText, $options: 'i' } },
+        { course: { $regex: searchText, $options: 'i' } },
+        { tags: { $regex: searchText, $options: 'i' } },
       ];
     }
 

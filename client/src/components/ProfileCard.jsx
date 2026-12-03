@@ -1,12 +1,15 @@
-import React, { useContext, useState } from 'react';
+import React, { useContext } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
+import { SocketContext } from '../context/SocketContext';
 import { GraduationCap, MessageSquare, ShieldCheck } from 'lucide-react';
 import { getMediaUrl } from '../utils/urlHelper';
 
 export default function ProfileCard({ student }) {
   const { user } = useContext(AuthContext);
+  const { onlineUsers } = useContext(SocketContext);
   const navigate = useNavigate();
+  const isOnline = onlineUsers?.some((id) => id?.toString() === student?._id?.toString());
 
   const handleMessage = () => {
     if (!user) return navigate('/login');
@@ -36,7 +39,7 @@ export default function ProfileCard({ student }) {
               {student.name?.charAt(0) || 'U'}
             </div>
           )}
-          <span className="absolute -bottom-1 -right-1 w-4 h-4 bg-emerald-500 border-2 border-slate-900 rounded-full"></span>
+          <span className={`absolute -bottom-1 -right-1 w-4 h-4 border-2 border-slate-900 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-slate-500'}`}></span>
         </div>
 
         <div>

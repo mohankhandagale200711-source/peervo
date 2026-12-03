@@ -14,6 +14,7 @@ export default function Chat() {
 
   const [chats, setChats] = useState([]);
   const [activeChat, setActiveChat] = useState(location.state?.selectedChat || null);
+  const [prefillText, setPrefillText] = useState(location.state?.prefillPrompt || '');
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -51,6 +52,19 @@ export default function Chat() {
       setLoading(true);
       const res = await API.get('/chat');
       setChats(res.data);
+      const promptFromState = location.state?.prefillPrompt;
+      if (promptFromState && res.data.length > 0) {
+        const aiChat = res.data.find((c) =>
+          c.participants?.some((p) => p.email === 'ai@peervo.bot')
+        );
+        if (aiChat) {
+          setActiveChat(aiChat);
+          setPrefillText(promptFromState);
+          setShowMobileChatWindow(true);
+          window.history.replaceState({}, document.title);
+          return;
+        }
+      }
       if (!activeChat && !location.state?.startChatWithUser && res.data.length > 0 && window.innerWidth >= 768) {
         setActiveChat(res.data[0]);
       }
@@ -261,6 +275,8 @@ export default function Chat() {
       <div className={`flex-1 min-h-0 ${!showMobileChatWindow ? 'hidden md:flex' : 'flex'}`}>
         <ChatWindow
           activeChat={activeChat}
+          prefillPrompt={prefillText}
+          onClearPrefill={() => setPrefillText('')}
           onBack={() => setShowMobileChatWindow(false)}
         />
       </div>

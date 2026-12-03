@@ -26,6 +26,7 @@ export default function Profile() {
   });
   const [avatarFile, setAvatarFile] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [profileError, setProfileError] = useState('');
 
   const fetchProfile = async () => {
     if (!profileId) return;
@@ -54,6 +55,7 @@ export default function Profile() {
 
   const handleUpdateProfile = async (e) => {
     e.preventDefault();
+    setProfileError('');
     setSaving(true);
     try {
       const formData = new FormData();
@@ -74,6 +76,7 @@ export default function Profile() {
       setShowEditModal(false);
     } catch (err) {
       console.error('Error updating profile:', err);
+      setProfileError(err.response?.data?.message || 'Failed to save profile changes.');
     } finally {
       setSaving(false);
     }
@@ -153,6 +156,12 @@ export default function Profile() {
             </button>
 
             <h3 className="text-xl font-extrabold text-white mb-4">Edit Profile</h3>
+
+            {profileError && (
+              <div className="mb-4 p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-400 text-xs font-medium">
+                {profileError}
+              </div>
+            )}
 
             <form onSubmit={handleUpdateProfile} className="space-y-4">
               <div>

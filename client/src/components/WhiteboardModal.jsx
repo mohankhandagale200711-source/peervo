@@ -351,10 +351,10 @@ export default function WhiteboardModal({ activeChat, isOpen, onClose }) {
         <div className="flex-1 bg-slate-950 rounded-2xl overflow-hidden border border-slate-800 relative cursor-crosshair shadow-inner">
           <canvas
             ref={canvasRef}
-            onMouseDown={startDrawing}
-            onMouseMove={draw}
-            onMouseUp={stopDrawing}
-            onMouseLeave={stopDrawing}
+            onPointerDown={startDrawing}
+            onPointerMove={draw}
+            onPointerUp={stopDrawing}
+            onPointerLeave={stopDrawing}
             className="w-full h-full touch-none"
           />
         </div>

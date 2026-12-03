@@ -1,4 +1,4 @@
-import React, { useState, useContext } from 'react';
+import React, { useState, useContext, useEffect } from 'react';
 import { Star, Bookmark, ExternalLink, Github, Code2, Trash2, Sparkles } from 'lucide-react';
 import { AuthContext } from '../context/AuthContext';
 import API from '../services/api';
@@ -12,6 +12,10 @@ export default function ProjectCard({ project, onUpdate, isBookmarked: initialBo
   );
   const [starCount, setStarCount] = useState(project.likedBy ? project.likedBy.length : 0);
   const [bookmarked, setBookmarked] = useState(initialBookmarked);
+
+  useEffect(() => {
+    setBookmarked(initialBookmarked);
+  }, [initialBookmarked]);
 
   const handleStar = async () => {
     if (!user) return;
@@ -35,7 +39,12 @@ export default function ProjectCard({ project, onUpdate, isBookmarked: initialBo
         await API.post('/bookmarks', { itemType: 'project', itemId: project._id });
         setBookmarked(true);
       }
+      if (onUpdate) onUpdate();
     } catch (err) {
+      if (err.response?.status === 400 && err.response?.data?.message?.includes('already bookmarked')) {
+        setBookmarked(true);
+        return;
+      }
       console.error('Bookmark action failed:', err);
     }
   };

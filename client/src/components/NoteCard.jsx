@@ -1,13 +1,17 @@
-import React, { useState, useContext } from 'react';
+import React, { useState, useContext, useEffect } from 'react';
 import { FileText, Download, Bookmark, Sparkles, User as UserIcon, Tag, ThumbsUp } from 'lucide-react';
 import { AuthContext } from '../context/AuthContext';
 import API from '../services/api';
 import { getMediaUrl } from '../utils/urlHelper';
 
-export default function NoteCard({ note, isBookmarked: initialBookmarked = false, onDownload }) {
+export default function NoteCard({ note, isBookmarked: initialBookmarked = false, onDownload, onUpdate }) {
   const { user } = useContext(AuthContext);
   const [downloads, setDownloads] = useState(note.downloads || 0);
   const [bookmarked, setBookmarked] = useState(initialBookmarked);
+
+  useEffect(() => {
+    setBookmarked(initialBookmarked);
+  }, [initialBookmarked]);
 
   const handleDownload = async () => {
     try {
@@ -30,7 +34,12 @@ export default function NoteCard({ note, isBookmarked: initialBookmarked = false
         await API.post('/bookmarks', { itemType: 'note', itemId: note._id });
         setBookmarked(true);
       }
+      if (onUpdate) onUpdate();
     } catch (err) {
+      if (err.response?.status === 400 && err.response?.data?.message?.includes('already bookmarked')) {
+        setBookmarked(true);
+        return;
+      }
       console.error('Bookmark error:', err);
     }
   };

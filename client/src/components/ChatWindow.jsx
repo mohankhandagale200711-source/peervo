@@ -10,12 +10,19 @@ import API from '../services/api';
 import { Send, Users, Sparkles, ArrowLeft, Video, Phone, Code2, Palette } from 'lucide-react';
 import { getMediaUrl } from '../utils/urlHelper';
 
-export default function ChatWindow({ activeChat, onBack }) {
+export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearPrefill }) {
   const { user } = useContext(AuthContext);
   const { socket, onlineUsers } = useContext(SocketContext);
 
   const [messages, setMessages] = useState([]);
   const [newMessage, setNewMessage] = useState('');
+
+  useEffect(() => {
+    if (prefillPrompt) {
+      setNewMessage(prefillPrompt);
+      if (onClearPrefill) onClearPrefill();
+    }
+  }, [prefillPrompt]);
   const [isTyping, setIsTyping] = useState(false);
   const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
   const [isAudioModalOpen, setIsAudioModalOpen] = useState(false);

@@ -1,11 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useContext } from 'react';
 import API from '../services/api';
 import NoteCard from '../components/NoteCard';
+import { AuthContext } from '../context/AuthContext';
 import { Search, FileText, Upload, Sparkles, Filter, BookOpen } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 export default function Notes() {
+  const { user } = useContext(AuthContext);
   const [notes, setNotes] = useState([]);
+  const [bookmarkedIds, setBookmarkedIds] = useState(new Set());
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCourse, setSelectedCourse] = useState('All');
@@ -26,7 +29,7 @@ export default function Notes() {
     try {
       let url = '/notes/search';
       const params = new URLSearchParams();
-      if (searchQuery) params.append('query', searchQuery);
+      if (searchQuery) params.append('q', searchQuery);
       if (selectedCourse !== 'All') params.append('course', selectedCourse);
       if (params.toString()) url += `?${params.toString()}`;
 
@@ -38,6 +41,20 @@ export default function Notes() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (!user) return;
+    API.get('/bookmarks')
+      .then((res) => {
+        const ids = new Set(
+          res.data
+            .filter((b) => b.itemType === 'note' && b.itemId)
+            .map((b) => (b.itemId._id || b.itemId).toString())
+        );
+        setBookmarkedIds(ids);
+      })
+      .catch(() => {});
+  }, [user]);
 
   useEffect(() => {
     fetchNotes();
@@ -122,7 +139,7 @@ export default function Notes() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {notes.map((note) => (
-            <NoteCard key={note._id} note={note} />
+            <NoteCard key={note._id} note={note} isBookmarked={bookmarkedIds.has(note._id?.toString())} />
           ))}
         </div>
       )}

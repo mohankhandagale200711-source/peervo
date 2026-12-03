@@ -26,6 +26,22 @@ export default function Explore() {
   });
   const [screenshotFile, setScreenshotFile] = useState(null);
   const [modalSubmitting, setModalSubmitting] = useState(false);
+  const [modalError, setModalError] = useState('');
+  const [bookmarkedIds, setBookmarkedIds] = useState(new Set());
+
+  useEffect(() => {
+    if (!user) return;
+    API.get('/bookmarks')
+      .then((res) => {
+        const ids = new Set(
+          res.data
+            .filter((b) => b.itemType === 'project' && b.itemId)
+            .map((b) => (b.itemId._id || b.itemId).toString())
+        );
+        setBookmarkedIds(ids);
+      })
+      .catch(() => {});
+  }, [user]);
 
   const fetchProjects = async () => {
     try {
@@ -64,6 +80,7 @@ export default function Explore() {
 
   const handleCreateProject = async (e) => {
     e.preventDefault();
+    setModalError('');
     setModalSubmitting(true);
     try {
       const formData = new FormData();
@@ -86,6 +103,7 @@ export default function Explore() {
       setScreenshotFile(null);
     } catch (err) {
       console.error('Error creating project:', err);
+      setModalError(err.response?.data?.message || 'Failed to publish project. Please try again.');
     } finally {
       setModalSubmitting(false);
     }
@@ -317,6 +335,7 @@ export default function Explore() {
               <ProjectCard
                 key={project._id}
                 project={project}
+                isBookmarked={bookmarkedIds.has(project._id?.toString())}
                 onDelete={handleDeleteProject}
               />
             ))}
@@ -349,6 +368,12 @@ export default function Explore() {
 
             <h3 className="text-xl font-extrabold text-white mb-1">Showcase New Project</h3>
             <p className="text-xs text-slate-400 mb-6">Add your repository details and live demo links.</p>
+
+            {modalError && (
+              <div className="mb-4 p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-400 text-xs font-medium">
+                {modalError}
+              </div>
+            )}
 
             <form onSubmit={handleCreateProject} className="space-y-4">
               <div>
