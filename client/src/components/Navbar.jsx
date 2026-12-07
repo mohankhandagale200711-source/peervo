@@ -2,7 +2,6 @@ import React, { useState, useContext } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import NotificationBell from './NotificationBell';
-import MockInterviewModal from './MockInterviewModal';
 import { getMediaUrl } from '../utils/urlHelper';
 import {
   LayoutDashboard,
@@ -18,7 +17,6 @@ import {
   User as UserIcon,
   Bot,
   ShieldCheck,
-  BrainCircuit,
 } from 'lucide-react';
 
 import { checkIsAdmin } from '../utils/admin';
@@ -28,7 +26,6 @@ export default function Navbar() {
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [isInterviewModalOpen, setIsInterviewModalOpen] = useState(false);
 
   const isActive = (path) => location.pathname === path;
   const closeMobileMenu = () => setMobileMenuOpen(false);
@@ -111,13 +108,6 @@ export default function Navbar() {
                 >
                   <MessageSquare className="w-4 h-4" /> Chat & AI
                 </Link>
-                <button
-                  onClick={() => setIsInterviewModalOpen(true)}
-                  className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-purple-300 hover:text-white hover:bg-purple-600/20 transition duration-200 border border-purple-500/30"
-                  title="Launch AI Technical Mock Interviewer"
-                >
-                  <BrainCircuit className="w-4 h-4 text-purple-400" /> Mock Interview
-                </button>
                 {isAdmin && (
                   <Link
                     to="/admin"
@@ -252,16 +242,6 @@ export default function Navbar() {
               <Compass className="w-5 h-5 text-indigo-400" /> Explore Projects & Students
             </Link>
 
-            <button
-              onClick={() => {
-                closeMobileMenu();
-                setIsInterviewModalOpen(true);
-              }}
-              className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-semibold text-purple-300 hover:bg-slate-900 transition"
-            >
-              <BrainCircuit className="w-5 h-5 text-purple-400" /> AI Mock Interviewer
-            </button>
-
             <Link
               to="/notes"
               onClick={closeMobileMenu}
@@ -327,12 +307,6 @@ export default function Navbar() {
           </div>
         )}
       </nav>
-
-      {/* AI Mock Interviewer Modal */}
-      <MockInterviewModal
-        isOpen={isInterviewModalOpen}
-        onClose={() => setIsInterviewModalOpen(false)}
-      />
     </>
   );
 }
