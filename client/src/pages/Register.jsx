@@ -319,7 +319,7 @@ export default function Register() {
                 <span className="font-bold text-white text-sm">{formData.email}</span>
                 <button
                   type="button"
-                  onClick={() => setStep(1)}
+                  onClick={() => { setStep(1); setError(''); setSuccessMsg(''); }}
                   className="text-xs text-indigo-400 hover:text-indigo-300 font-semibold flex items-center gap-1"
                   title="Edit Email"
                 >
@@ -378,7 +378,7 @@ export default function Register() {
             <div className="flex items-center justify-between text-xs pt-2">
               <button
                 type="button"
-                onClick={() => setStep(1)}
+                onClick={() => { setStep(1); setError(''); setSuccessMsg(''); }}
                 className="text-slate-400 hover:text-slate-200 transition"
               >
                 ← Change Information

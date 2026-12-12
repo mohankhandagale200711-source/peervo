@@ -53,9 +53,10 @@ export default function AdminDashboard() {
     try {
       await API.delete(`/admin/user/${userId}`);
       setStudents(students.filter((s) => s._id !== userId));
-      if (stats) setStats({ ...stats, totalUsers: stats.totalUsers - 1 });
+      if (stats) setStats({ ...stats, totalUsers: Math.max(0, stats.totalUsers - 1) });
     } catch (err) {
       console.error('Failed to delete student:', err);
+      setLoadError(err?.response?.data?.message || 'Could not delete student account.');
     }
   };
 

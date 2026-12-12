@@ -156,13 +156,13 @@ export default function VideoCallModal({ activeChat, isOpen, onClose }) {
     };
   }, [socket]);
 
-  // Start Local Media Stream (Camera & Mic)
+  // Start Local Media Stream (Camera & Mic, with audio-only fallback if no webcam is free)
   const startLocalStream = async () => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCallError('Camera and microphone access requires HTTPS or localhost.');
+      return null;
+    }
     try {
-      if (!navigator.mediaDevices?.getUserMedia) {
-        setCallError('Camera and microphone access requires HTTPS or localhost.');
-        return null;
-      }
       const currentStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
       streamRef.current = currentStream;
       setStream(currentStream);
@@ -171,6 +171,18 @@ export default function VideoCallModal({ activeChat, isOpen, onClose }) {
       }
       return currentStream;
     } catch (err) {
+      if (err.name === 'NotFoundError' || err.name === 'NotReadableError' || err.name === 'OverconstrainedError') {
+        try {
+          const audioOnlyStream = await navigator.mediaDevices.getUserMedia({ video: false, audio: true });
+          streamRef.current = audioOnlyStream;
+          setStream(audioOnlyStream);
+          setIsVideoOff(true);
+          setCallError('Camera unavailable — joined call with audio only.');
+          return audioOnlyStream;
+        } catch (audioErr) {
+          console.error('Failed to access microphone fallback:', audioErr);
+        }
+      }
       console.error('Failed to access camera/mic:', err);
       setCallError('Could not access camera/microphone. Please allow browser permissions and try again.');
       return null;

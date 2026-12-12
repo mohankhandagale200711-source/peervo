@@ -56,6 +56,15 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
     };
 
     fetchMessages();
+
+    if (!socket) return;
+    const handleReconnect = () => {
+      socket.emit('join_chat', activeChat._id);
+    };
+    socket.on('connect', handleReconnect);
+    return () => {
+      socket.off('connect', handleReconnect);
+    };
   }, [activeChat, socket, user]);
 
   useEffect(() => {
@@ -146,10 +155,16 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
         chatId: activeChat._id,
         text: trimmedText,
       });
+      const { aiReply, ...userMessage } = res.data || {};
       setMessages((prev) => {
-        const exists = prev.some((m) => m._id?.toString() === res.data?._id?.toString());
-        if (exists) return prev;
-        return [...prev, res.data];
+        const next = [...prev];
+        if (userMessage?._id && !next.some((m) => m._id?.toString() === userMessage._id.toString())) {
+          next.push(userMessage);
+        }
+        if (aiReply?._id && !next.some((m) => m._id?.toString() === aiReply._id.toString())) {
+          next.push(aiReply);
+        }
+        return next;
       });
     } catch (err) {
       console.error('Failed to send message:', err);

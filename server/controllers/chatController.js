@@ -3,6 +3,7 @@ const Chat = require('../models/Chat');
 const Message = require('../models/Message');
 const User = require('../models/User');
 const Notification = require('../models/Notification');
+const { getAiAnswer } = require('../services/aiKnowledgeEngine');
 
 // Helper to get or create system AI bot user
 const getOrCreateAiUser = async () => {
@@ -252,6 +253,24 @@ const sendMessage = async (req, res) => {
           io.to(participantId).emit('receive_message', { message, chat: message.chatId });
         }
       }
+    }
+
+    const aiParticipant = message.chatId?.participants?.find((p) => p.email === 'ai@peervo.bot');
+    if (aiParticipant) {
+      const aiReplyText = await getAiAnswer(text.trim());
+      let aiMessage = await Message.create({
+        chatId,
+        senderId: aiParticipant._id,
+        text: aiReplyText,
+        status: 'read',
+      });
+      aiMessage = await aiMessage.populate('senderId', 'name profilePic email');
+      await Chat.findByIdAndUpdate(chatId, { lastMessage: aiMessage._id });
+      if (io) {
+        io.to(chatId.toString()).emit('receive_message', { message: aiMessage, chat: message.chatId });
+        io.to(req.user._id.toString()).emit('receive_message', { message: aiMessage, chat: message.chatId });
+      }
+      return res.json({ ...message.toObject(), aiReply: aiMessage });
     }
 
     res.json(message);

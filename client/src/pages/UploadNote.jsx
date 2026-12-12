@@ -89,12 +89,22 @@ export default function UploadNote() {
               <BookOpen className="w-5 h-5 text-slate-500 absolute left-3.5 top-3" />
               <input
                 type="text"
+                list="course-suggestions"
                 required
                 value={course}
                 onChange={(e) => setCourse(e.target.value)}
                 placeholder="e.g. Database Management Systems"
                 className="w-full pl-11 pr-4 py-2.5 bg-slate-800/80 border border-slate-700 rounded-xl text-white text-sm focus:outline-none focus:border-indigo-500 transition"
               />
+              <datalist id="course-suggestions">
+                <option value="Database Management Systems" />
+                <option value="Data Structures & Algorithms" />
+                <option value="Web Development" />
+                <option value="Artificial Intelligence" />
+                <option value="Computer Networks" />
+                <option value="Operating Systems" />
+                <option value="Software Engineering" />
+              </datalist>
             </div>
           </div>
 

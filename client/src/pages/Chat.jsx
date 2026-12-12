@@ -109,12 +109,20 @@ export default function Chat() {
       updateChatPreview(sentMsg);
     };
 
+    const handleIncomingCallOnMobile = () => {
+      setShowMobileChatWindow(true);
+    };
+
     socket.on('receive_message', handleReceiveMessage);
     socket.on('message_sent', handleMessageSent);
+    socket.on('call_incoming', handleIncomingCallOnMobile);
+    socket.on('call_incoming_audio', handleIncomingCallOnMobile);
 
     return () => {
       socket.off('receive_message', handleReceiveMessage);
       socket.off('message_sent', handleMessageSent);
+      socket.off('call_incoming', handleIncomingCallOnMobile);
+      socket.off('call_incoming_audio', handleIncomingCallOnMobile);
     };
   }, [socket]);
 
