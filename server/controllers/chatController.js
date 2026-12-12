@@ -279,20 +279,71 @@ const sendMessage = async (req, res) => {
   }
 };
 
+const JUDGE0_LANGUAGES = {
+  typescript: 101,
+  python: 100,
+  cpp: 105,
+  java: 62,
+  php: 98,
+  sql: 82,
+};
+
 const WANDBOX_COMPILERS = {
   typescript: ['typescript-5.6.2'],
   python: ['cpython-3.12.16', 'cpython-3.11.18'],
   cpp: ['gcc-13.2.0', 'gcc-12.3.0'],
   java: ['openjdk-jdk-22+36', 'openjdk-jdk-21+35'],
   php: ['php-8.3.12', 'php-8.2.24'],
-  sql: ['sqlite-3.46.1', 'sqlite-3.46.1'],
+  sql: ['sqlite-3.46.1'],
 };
 
-const runOnWandbox = async (compiler, code, stdin) => {
-  const response = await fetch('https://wandbox.org/api/compile.json', {
+const runOnJudge0 = async (language, code, stdin) => {
+  const languageId = JUDGE0_LANGUAGES[language];
+  const preparedCode = language === 'java'
+    ? code.replace(/\bpublic\s+class\s+\w+/, 'public class Main')
+    : code;
+
+  const response = await fetch('https://ce.judge0.com/submissions?base64_encoded=false&wait=true', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ compiler, code, stdin }),
+    body: JSON.stringify({
+      source_code: preparedCode,
+      language_id: languageId,
+      stdin,
+    }),
+    signal: AbortSignal.timeout(20000),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Judge0 returned ${response.status}`);
+  }
+
+  const data = await response.json();
+  const parts = [];
+  if (data.compile_output) parts.push(data.compile_output.trim());
+  if (data.stdout) parts.push(data.stdout.trimEnd());
+  if (data.stderr) parts.push(data.stderr.trim());
+  if (data.message && !parts.length) parts.push(data.message.trim());
+
+  const statusId = data.status?.id;
+  const isError = statusId !== 3;
+  const output = parts.length > 0
+    ? parts.join('\n')
+    : (statusId === 3 ? 'Program finished with exit code 0 (no output).' : `Execution status: ${data.status?.description || 'Unknown'}`);
+
+  return { output, isError };
+};
+
+const runOnWandbox = async (language, compiler, code, stdin) => {
+  const preparedCode = language === 'java'
+    ? code.replace(/\bpublic\s+class\b/, 'class')
+    : code;
+
+  const response = await fetch('https://wandbox.org/api/compile.json', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'User-Agent': 'Peervo-CodePlayground/1.0' },
+    body: JSON.stringify({ compiler, code: preparedCode, stdin }),
+    signal: AbortSignal.timeout(20000),
   });
   if (!response.ok) {
     throw new Error(`Execution engine returned ${response.status}`);
@@ -301,56 +352,57 @@ const runOnWandbox = async (compiler, code, stdin) => {
   if (data.program_error && /OCI runtime error|catatonit/i.test(data.program_error)) {
     throw new Error(data.program_error.trim());
   }
-  return data;
+
+  const parts = [];
+  if (data.compiler_error) parts.push(data.compiler_error.trim());
+  if (data.program_output) parts.push(data.program_output.trimEnd());
+  if (data.program_error) parts.push(data.program_error.trim());
+
+  const output = parts.length > 0
+    ? parts.join('\n')
+    : (data.status === '0' ? 'Program finished with exit code 0 (no output).' : `Exited with status ${data.status}`);
+
+  return {
+    output,
+    isError: data.status !== '0' || Boolean(data.compiler_error),
+  };
 };
 
-// @desc    Execute code in sandboxed compiler via Wandbox API
+// @desc    Execute code in sandboxed compiler (Judge0 CE primary + Wandbox fallback)
 // @route   POST /api/chat/execute-code
 // @access  Private
 const executeCode = async (req, res) => {
   try {
     const { language, code, stdin = '' } = req.body;
     const compilers = WANDBOX_COMPILERS[language];
-    if (!compilers) {
+    if (!compilers || !JUDGE0_LANGUAGES[language]) {
       return res.status(400).json({ message: `Unsupported execution language: ${language}` });
     }
     if (typeof code !== 'string' || !code.trim()) {
       return res.status(400).json({ message: 'Code is required' });
     }
 
-    const preparedCode = language === 'java'
-      ? code.replace(/\bpublic\s+class\b/, 'class')
-      : code;
     const preparedStdin = typeof stdin === 'string' ? stdin : '';
-
-    let data;
     let lastError;
+
+    try {
+      const result = await runOnJudge0(language, code, preparedStdin);
+      return res.json(result);
+    } catch (err) {
+      lastError = err;
+      console.warn(`Judge0 failed for ${language}, falling back to Wandbox:`, err.message);
+    }
+
     for (const compiler of compilers) {
       try {
-        data = await runOnWandbox(compiler, preparedCode, preparedStdin);
-        break;
+        const result = await runOnWandbox(language, compiler, code, preparedStdin);
+        return res.json(result);
       } catch (err) {
         lastError = err;
       }
     }
 
-    if (!data) {
-      return res.status(502).json({ message: lastError?.message || 'Execution engine unavailable' });
-    }
-
-    const parts = [];
-    if (data.compiler_error) parts.push(data.compiler_error.trim());
-    if (data.program_output) parts.push(data.program_output.trimEnd());
-    if (data.program_error) parts.push(data.program_error.trim());
-
-    const output = parts.length > 0
-      ? parts.join('\n')
-      : (data.status === '0' ? 'Program finished with exit code 0 (no output).' : `Exited with status ${data.status}`);
-
-    res.json({
-      output,
-      isError: data.status !== '0' || Boolean(data.compiler_error),
-    });
+    return res.status(502).json({ message: lastError?.message || 'Execution engine unavailable' });
   } catch (error) {
     res.status(500).json({ message: error.message || 'Code execution failed' });
   }

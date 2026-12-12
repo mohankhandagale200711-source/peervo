@@ -214,7 +214,14 @@ echo "Primary Tech: " . implode(", ", $skills);
         }
       }
     } catch (err) {
-      setOutput(`Execution Error: ${err.response?.data?.message || err.message}`);
+      const status = err.response?.status;
+      if (status === 404) {
+        setOutput('Execution Error (404): Backend compiler endpoint is not deployed yet on Render. Click "Manual Deploy -> Deploy latest commit" on Render.');
+      } else if (status === 401) {
+        setOutput('Execution Error (401): Please sign in again to run code.');
+      } else {
+        setOutput(`Execution Error: ${err.response?.data?.message || err.message}`);
+      }
     } finally {
       setIsRunning(false);
     }

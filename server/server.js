@@ -120,6 +120,20 @@ app.use('/api/notifications', notificationRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/admin', adminRoutes);
 
+app.get('/api/health', (req, res) => {
+  res.json({
+    ok: true,
+    features: {
+      executeCode: true,
+      socketToken: true,
+      aiConfigured: Boolean((process.env.GEMINI_API_KEY || '').trim()),
+      cloudinaryConfigured: Boolean(
+        process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET
+      ),
+    },
+  });
+});
+
 app.get('/', (req, res) => {
   res.send('Peervo API is running cleanly!');
 });

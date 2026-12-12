@@ -150,6 +150,9 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
       return;
     }
 
+    const isAiChat = activeChat.participants?.some((p) => p.email === 'ai@peervo.bot');
+    if (isAiChat) setIsTyping(true);
+
     try {
       const res = await API.post('/chat/message', {
         chatId: activeChat._id,
@@ -169,6 +172,8 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
     } catch (err) {
       console.error('Failed to send message:', err);
       setNewMessage(trimmedText);
+    } finally {
+      if (isAiChat) setIsTyping(false);
     }
   };
 
