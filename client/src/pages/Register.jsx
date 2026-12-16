@@ -29,6 +29,7 @@ export default function Register() {
     name: '',
     email: '',
     password: '',
+    confirmPassword: '',
     bio: '',
     skills: '',
     education: '',
@@ -59,6 +60,17 @@ export default function Register() {
     e.preventDefault();
     setError('');
     setSuccessMsg('');
+
+    if (formData.password !== formData.confirmPassword) {
+      setError('Password and Confirm Password do not match.');
+      return;
+    }
+
+    if (formData.password.length < 6) {
+      setError('Password must be at least 6 characters long.');
+      return;
+    }
+
     setSubmitting(true);
 
     try {
@@ -204,28 +216,28 @@ export default function Register() {
               </div>
             </div>
 
+            <div>
+              <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
+                Gmail / Email *
+              </label>
+              <div className="relative">
+                <Mail className="w-5 h-5 text-slate-500 absolute left-3.5 top-3" />
+                <input
+                  type="email"
+                  name="email"
+                  required
+                  value={formData.email}
+                  onChange={handleChange}
+                  placeholder="alex@gmail.com"
+                  className="input-field py-2.5 pl-11 pr-4 bg-slate-950/70 border-slate-800 text-white rounded-xl w-full focus:border-indigo-500"
+                />
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
-                  Gmail / Email *
-                </label>
-                <div className="relative">
-                  <Mail className="w-5 h-5 text-slate-500 absolute left-3.5 top-3" />
-                  <input
-                    type="email"
-                    name="email"
-                    required
-                    value={formData.email}
-                    onChange={handleChange}
-                    placeholder="alex@gmail.com"
-                    className="input-field py-2.5 pl-11 pr-4 bg-slate-950/70 border-slate-800 text-white rounded-xl w-full focus:border-indigo-500"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
-                  Password *
+                  Create Password *
                 </label>
                 <div className="relative">
                   <Lock className="w-5 h-5 text-slate-500 absolute left-3.5 top-3" />
@@ -233,10 +245,35 @@ export default function Register() {
                     type="password"
                     name="password"
                     required
+                    minLength={6}
                     value={formData.password}
                     onChange={handleChange}
-                    placeholder="••••••••"
+                    placeholder="Create password"
                     className="input-field py-2.5 pl-11 pr-4 bg-slate-950/70 border-slate-800 text-white rounded-xl w-full focus:border-indigo-500"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
+                  Confirm Password *
+                </label>
+                <div className="relative">
+                  <Lock className="w-5 h-5 text-slate-500 absolute left-3.5 top-3" />
+                  <input
+                    type="password"
+                    name="confirmPassword"
+                    required
+                    minLength={6}
+                    value={formData.confirmPassword}
+                    onChange={handleChange}
+                    placeholder="Confirm password"
+                    className={`input-field py-2.5 pl-11 pr-4 bg-slate-950/70 text-white rounded-xl w-full focus:border-indigo-500 ${
+                      formData.confirmPassword &&
+                      formData.password !== formData.confirmPassword
+                        ? 'border-rose-500'
+                        : 'border-slate-800'
+                    }`}
                   />
                 </div>
               </div>

@@ -97,10 +97,18 @@ const sendOtp = async (req, res) => {
 // @access  Public
 const verifyOtpAndRegister = async (req, res) => {
   try {
-    const { name, email, password, otp, bio, skills, education } = req.body;
+    const { name, email, password, confirmPassword, otp, bio, skills, education } = req.body;
 
     if (!name || !email || !password || !otp) {
       return res.status(400).json({ message: 'Name, email, password, and 6-digit verification code are required' });
+    }
+
+    if (typeof confirmPassword === 'string' && password !== confirmPassword) {
+      return res.status(400).json({ message: 'Password and Confirm Password do not match' });
+    }
+
+    if (password.length < 6) {
+      return res.status(400).json({ message: 'Password must be at least 6 characters long' });
     }
 
     const cleanEmail = email.trim().toLowerCase();
