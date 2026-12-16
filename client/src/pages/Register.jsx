@@ -71,6 +71,11 @@ export default function Register() {
       return;
     }
 
+    if (formData.password.length > 8) {
+      setError('Password must be no more than 8 characters long.');
+      return;
+    }
+
     setSubmitting(true);
 
     try {
@@ -246,6 +251,7 @@ export default function Register() {
                     name="password"
                     required
                     minLength={6}
+                    maxLength={8}
                     value={formData.password}
                     onChange={handleChange}
                     placeholder="Create password"
@@ -265,6 +271,7 @@ export default function Register() {
                     name="confirmPassword"
                     required
                     minLength={6}
+                    maxLength={8}
                     value={formData.confirmPassword}
                     onChange={handleChange}
                     placeholder="Confirm password"

@@ -111,6 +111,10 @@ const verifyOtpAndRegister = async (req, res) => {
       return res.status(400).json({ message: 'Password must be at least 6 characters long' });
     }
 
+    if (password.length > 8) {
+      return res.status(400).json({ message: 'Password must be no more than 8 characters long' });
+    }
+
     const cleanEmail = email.trim().toLowerCase();
     const cleanOtp = otp.toString().trim();
 
