@@ -36,7 +36,7 @@ export default function Navbar() {
     <>
       <nav className="sticky top-0 z-40 bg-slate-950/80 backdrop-blur-2xl border-b border-slate-800/80 shadow-xl shadow-indigo-950/20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16 sm:h-20">
+          <div className="flex items-center justify-between gap-2 h-16 sm:h-20">
             {/* Brand Logo */}
             <Link to="/" onClick={closeMobileMenu} className="flex items-center gap-3 group">
               <div className="relative">
@@ -49,7 +49,7 @@ export default function Navbar() {
                 <span className="font-extrabold text-xl sm:text-2xl tracking-tight bg-gradient-to-r from-white via-slate-100 to-indigo-200 bg-clip-text text-transparent">
                   Peervo
                 </span>
-                <span className="text-[10px] font-bold text-indigo-400 block -mt-1 tracking-widest uppercase flex items-center gap-1">
+                <span className="hidden sm:flex text-[10px] font-bold text-indigo-400 -mt-1 tracking-widest uppercase items-center gap-1">
                   Student Hub <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
                 </span>
               </div>
@@ -57,7 +57,7 @@ export default function Navbar() {
 
             {/* Desktop Navigation Links */}
             {user && (
-              <div className="hidden md:flex items-center gap-1 bg-slate-900/60 p-1.5 rounded-2xl border border-slate-800/80 shadow-inner">
+              <div className="hidden xl:flex items-center gap-1 bg-slate-900/60 p-1.5 rounded-2xl border border-slate-800/80 shadow-inner">
                 <Link
                   to="/dashboard"
                   className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition duration-200 ${
@@ -176,22 +176,22 @@ export default function Navbar() {
                   {/* Mobile Hamburger Toggle Button */}
                   <button
                     onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                    className="md:hidden p-2 text-slate-300 hover:text-white hover:bg-slate-800 rounded-xl transition"
+                    className="xl:hidden p-2 text-slate-300 hover:text-white hover:bg-slate-800 rounded-xl transition"
                   >
                     {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
                   </button>
                 </>
               ) : (
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1 sm:gap-2">
                   <Link
                     to="/login"
-                    className="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-300 hover:text-white transition"
+                    className="px-2 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-300 hover:text-white transition"
                   >
                     Sign In
                   </Link>
                   <Link
                     to="/register"
-                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-xs sm:text-sm font-bold shadow-lg shadow-indigo-600/30 transition"
+                    className="px-2 sm:px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-xs sm:text-sm font-bold shadow-lg shadow-indigo-600/30 transition"
                   >
                     Get Started
                   </Link>
@@ -203,7 +203,7 @@ export default function Navbar() {
 
         {/* Mobile Dropdown Drawer */}
         {mobileMenuOpen && user && (
-          <div className="md:hidden bg-slate-950/95 border-b border-slate-800 px-4 pt-3 pb-6 space-y-2 backdrop-blur-2xl">
+          <div className="xl:hidden bg-slate-950/95 border-b border-slate-800 px-4 pt-3 pb-6 space-y-2 backdrop-blur-2xl">
             <Link
               to={`/profile/${user._id}`}
               onClick={closeMobileMenu}

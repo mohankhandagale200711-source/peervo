@@ -217,8 +217,8 @@ export default function WhiteboardModal({ activeChat, isOpen, onClose }) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
-      <div className="bg-slate-900 border border-slate-800 w-full max-w-5xl rounded-3xl p-6 shadow-2xl relative flex flex-col justify-between h-[85vh]">
+    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-start sm:items-center justify-center overflow-y-auto p-2 sm:p-4">
+      <div className="bg-slate-900 border border-slate-800 w-full max-w-5xl max-h-[calc(100dvh-1rem)] rounded-2xl sm:rounded-3xl p-3 sm:p-6 shadow-2xl relative flex flex-col justify-between h-[calc(100dvh-1rem)] sm:h-[85vh] overflow-y-auto">
         {/* Header Bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
           <div className="flex items-center gap-3">
@@ -348,7 +348,7 @@ export default function WhiteboardModal({ activeChat, isOpen, onClose }) {
         </div>
 
         {/* Live Canvas Area */}
-        <div className="flex-1 bg-slate-950 rounded-2xl overflow-hidden border border-slate-800 relative cursor-crosshair shadow-inner">
+        <div className="flex-1 min-h-[200px] bg-slate-950 rounded-2xl overflow-hidden border border-slate-800 relative cursor-crosshair shadow-inner">
           <canvas
             ref={canvasRef}
             onPointerDown={startDrawing}

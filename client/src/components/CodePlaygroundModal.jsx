@@ -236,8 +236,8 @@ echo "Primary Tech: " . implode(", ", $skills);
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
-      <div className="bg-slate-900 border border-slate-800 w-full max-w-5xl rounded-3xl p-6 shadow-2xl relative flex flex-col justify-between h-[85vh]">
+    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-start sm:items-center justify-center overflow-y-auto p-2 sm:p-4">
+      <div className="bg-slate-900 border border-slate-800 w-full max-w-5xl max-h-[calc(100dvh-1rem)] rounded-2xl sm:rounded-3xl p-3 sm:p-6 shadow-2xl relative flex flex-col justify-between h-[calc(100dvh-1rem)] sm:h-[85vh] overflow-y-auto">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
           <div className="flex items-center gap-3">
@@ -286,9 +286,9 @@ echo "Primary Tech: " . implode(", ", $skills);
         </div>
 
         {/* Playground Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 flex-1 my-4 overflow-hidden">
+        <div className="grid grid-cols-1 md:grid-cols-2 grid-rows-[repeat(2,minmax(0,1fr))] md:grid-rows-1 gap-3 sm:gap-4 flex-1 min-h-0 my-3 sm:my-4 overflow-hidden">
           {/* Code Editor */}
-          <div className="flex flex-col bg-slate-950 border border-slate-800 rounded-2xl overflow-hidden shadow-inner">
+          <div className="flex min-h-0 flex-col bg-slate-950 border border-slate-800 rounded-2xl overflow-hidden shadow-inner">
             <div className="bg-slate-900/80 px-4 py-2 border-b border-slate-800 flex items-center justify-between text-xs text-slate-400 font-mono">
               <span>main.{language === 'javascript' ? 'js' : language === 'typescript' ? 'ts' : language === 'html' ? 'html' : language === 'python' ? 'py' : language === 'cpp' ? 'cpp' : language === 'java' ? 'java' : language === 'sql' ? 'sql' : 'php'}</span>
               <span className="text-[10px] text-indigo-400">● Socket Sync Active</span>
@@ -304,7 +304,7 @@ echo "Primary Tech: " . implode(", ", $skills);
           </div>
 
           {/* Terminal / Preview Output */}
-          <div className="flex flex-col bg-slate-950 border border-slate-800 rounded-2xl overflow-hidden shadow-inner">
+          <div className="flex min-h-0 flex-col bg-slate-950 border border-slate-800 rounded-2xl overflow-hidden shadow-inner">
             <div className="bg-slate-900/80 px-4 py-2 border-b border-slate-800 flex items-center justify-between text-xs text-slate-400 font-mono">
               <span className="flex items-center gap-1.5">
                 <Terminal className="w-3.5 h-3.5 text-indigo-400" /> Output Console

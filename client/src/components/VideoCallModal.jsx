@@ -366,8 +366,8 @@ export default function VideoCallModal({ activeChat, isOpen, onClose }) {
   if (!isOpen && !receivingCall) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
-      <div className="bg-slate-900 border border-slate-800 w-full max-w-4xl rounded-3xl p-6 shadow-2xl relative flex flex-col justify-between min-h-[500px]">
+    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-start sm:items-center justify-center overflow-y-auto p-2 sm:p-4">
+      <div className="bg-slate-900 border border-slate-800 w-full max-w-4xl max-h-[calc(100dvh-1rem)] rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-2xl relative flex flex-col justify-between overflow-y-auto">
         {/* Modal Header */}
         <div className="flex items-center justify-between border-b border-slate-800/80 pb-4 mb-4">
           <div className="flex items-center gap-2">
@@ -417,9 +417,9 @@ export default function VideoCallModal({ activeChat, isOpen, onClose }) {
         )}
 
         {/* Video Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 flex-1 mb-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 flex-1 min-h-0 mb-4 sm:mb-6">
           {/* My Video Stream */}
-          <div className="relative bg-slate-950 rounded-2xl overflow-hidden border border-slate-800 flex items-center justify-center min-h-[220px]">
+          <div className="relative bg-slate-950 rounded-2xl overflow-hidden border border-slate-800 flex items-center justify-center min-h-[160px] sm:min-h-[220px]">
             <video playsInline muted ref={myVideoRef} autoPlay className="w-full h-full object-cover" />
             <span className="absolute bottom-3 left-3 bg-slate-900/80 backdrop-blur text-slate-200 px-3 py-1 rounded-lg text-xs font-semibold">
               You {isScreenSharing && '(Screen Sharing)'}
@@ -427,7 +427,7 @@ export default function VideoCallModal({ activeChat, isOpen, onClose }) {
           </div>
 
           {/* Remote Peer Video Stream */}
-          <div className="relative bg-slate-950 rounded-2xl overflow-hidden border border-slate-800 flex items-center justify-center min-h-[220px]">
+          <div className="relative bg-slate-950 rounded-2xl overflow-hidden border border-slate-800 flex items-center justify-center min-h-[160px] sm:min-h-[220px]">
             {callAccepted && !callEnded ? (
               <>
                 <video playsInline ref={userVideoRef} autoPlay className="w-full h-full object-cover" />
