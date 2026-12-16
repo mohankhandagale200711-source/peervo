@@ -1,5 +1,7 @@
 const Project = require('../models/Project');
 const Notification = require('../models/Notification');
+const { isAdminUser } = require('../config/adminConfig');
+const { cleanupContentReferences } = require('../utils/contentCleanup');
 
 // @desc    Create a new project
 // @route   POST /api/projects
@@ -153,11 +155,12 @@ const deleteProject = async (req, res) => {
       return res.status(404).json({ message: 'Project not found' });
     }
 
-    if (project.owner.toString() !== req.user._id.toString()) {
+    if (project.owner.toString() !== req.user._id.toString() && !isAdminUser(req.user)) {
       return res.status(403).json({ message: 'Not authorized to delete this project' });
     }
 
     await project.deleteOne();
+    await cleanupContentReferences('project', project._id);
     res.json({ message: 'Project deleted successfully' });
   } catch (error) {
     res.status(500).json({ message: error.message });

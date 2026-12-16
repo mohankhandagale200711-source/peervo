@@ -1,10 +1,10 @@
 import React, { useState, useContext, useEffect } from 'react';
-import { FileText, Download, Bookmark, Sparkles, User as UserIcon, Tag, ThumbsUp } from 'lucide-react';
+import { Download, Bookmark, Sparkles, Tag, Trash2 } from 'lucide-react';
 import { AuthContext } from '../context/AuthContext';
 import API from '../services/api';
 import { getMediaUrl } from '../utils/urlHelper';
 
-export default function NoteCard({ note, isBookmarked: initialBookmarked = false, onDownload, onUpdate }) {
+export default function NoteCard({ note, isBookmarked: initialBookmarked = false, onDownload, onUpdate, onDelete }) {
   const { user } = useContext(AuthContext);
   const [downloads, setDownloads] = useState(note.downloads || 0);
   const [bookmarked, setBookmarked] = useState(initialBookmarked);
@@ -43,6 +43,11 @@ export default function NoteCard({ note, isBookmarked: initialBookmarked = false
       console.error('Bookmark error:', err);
     }
   };
+
+  const uploadedById = note.uploadedBy && typeof note.uploadedBy === 'object'
+    ? note.uploadedBy._id
+    : note.uploadedBy;
+  const isOwner = user && uploadedById?.toString() === user._id;
 
   return (
     <div className="bg-slate-900/80 backdrop-blur-xl border border-slate-800/80 hover:border-indigo-500/40 rounded-3xl p-6 shadow-2xl transition-all duration-300 hover:-translate-y-1 hover:shadow-indigo-500/10 flex flex-col justify-between group">
@@ -99,6 +104,17 @@ export default function NoteCard({ note, isBookmarked: initialBookmarked = false
 
         {/* Bookmark & Download Buttons */}
         <div className="flex items-center gap-2">
+          {isOwner && onDelete && (
+            <button
+              onClick={() => onDelete(note)}
+              className="p-2 text-slate-400 hover:text-rose-400 rounded-xl hover:bg-rose-500/10 transition"
+              title="Delete Note"
+              aria-label={`Delete note: ${note.title}`}
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          )}
+
           <button
             onClick={handleBookmark}
             className={`p-2 rounded-xl transition ${

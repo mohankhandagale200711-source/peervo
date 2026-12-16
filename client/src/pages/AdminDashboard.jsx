@@ -8,6 +8,7 @@ export default function AdminDashboard() {
   const { onlineUsers } = useContext(SocketContext);
   const [stats, setStats] = useState(null);
   const [students, setStudents] = useState([]);
+  const [content, setContent] = useState({ projects: [], notes: [] });
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
 
@@ -15,9 +16,10 @@ export default function AdminDashboard() {
     setLoading(true);
     setLoadError('');
     try {
-      const [statsResult, usersResult] = await Promise.allSettled([
+      const [statsResult, usersResult, contentResult] = await Promise.allSettled([
         API.get('/admin/stats'),
         API.get('/admin/users'),
+        API.get('/admin/content'),
       ]);
 
       const errors = [];
@@ -34,6 +36,17 @@ export default function AdminDashboard() {
         errors.push('Users: The server returned an unexpected response.');
       } else {
         errors.push(`Users: ${usersResult.reason?.response?.data?.message || usersResult.reason?.message || 'Request failed'}`);
+      }
+
+      if (contentResult.status === 'fulfilled') {
+        const adminContent = contentResult.value.data;
+        if (Array.isArray(adminContent?.projects) && Array.isArray(adminContent?.notes)) {
+          setContent(adminContent);
+        } else {
+          errors.push('Content: The server returned an unexpected response.');
+        }
+      } else {
+        errors.push(`Content: ${contentResult.reason?.response?.data?.message || contentResult.reason?.message || 'Request failed'}`);
       }
 
       setLoadError(errors.join(' '));
@@ -53,10 +66,44 @@ export default function AdminDashboard() {
     try {
       await API.delete(`/admin/user/${userId}`);
       setStudents(students.filter((s) => s._id !== userId));
-      if (stats) setStats({ ...stats, totalUsers: Math.max(0, stats.totalUsers - 1) });
+      const deletedProjects = content.projects.filter((project) => (project.owner?._id || project.owner) === userId).length;
+      const deletedNotes = content.notes.filter((note) => (note.uploadedBy?._id || note.uploadedBy) === userId).length;
+      setContent((current) => ({
+        projects: current.projects.filter((project) => (project.owner?._id || project.owner) !== userId),
+        notes: current.notes.filter((note) => (note.uploadedBy?._id || note.uploadedBy) !== userId),
+      }));
+      setStats((current) => current && ({
+        ...current,
+        totalUsers: Math.max(0, current.totalUsers - 1),
+        totalProjects: Math.max(0, current.totalProjects - deletedProjects),
+        totalNotes: Math.max(0, current.totalNotes - deletedNotes),
+      }));
     } catch (err) {
       console.error('Failed to delete student:', err);
       setLoadError(err?.response?.data?.message || 'Could not delete student account.');
+    }
+  };
+
+  const handleDeleteContent = async (type, item) => {
+    const itemLabel = type === 'note' ? 'course note' : 'project';
+    if (!window.confirm(`Are you sure you want to delete ${itemLabel} "${item.title}"?`)) return;
+
+    try {
+      await API.delete(`/${type === 'note' ? 'notes' : 'projects'}/${item._id}`);
+      const collection = type === 'note' ? 'notes' : 'projects';
+      setContent((current) => ({
+        ...current,
+        [collection]: current[collection].filter((entry) => entry._id !== item._id),
+      }));
+      setStats((current) => current && ({
+        ...current,
+        [type === 'note' ? 'totalNotes' : 'totalProjects']: Math.max(
+          0,
+          current[type === 'note' ? 'totalNotes' : 'totalProjects'] - 1
+        ),
+      }));
+    } catch (err) {
+      setLoadError(err?.response?.data?.message || `Could not delete ${itemLabel}.`);
     }
   };
 
@@ -217,6 +264,87 @@ export default function AdminDashboard() {
               })}
             </tbody>
           </table>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        <div className="bg-slate-900/80 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="text-lg font-extrabold text-white tracking-tight">Project Moderation</h3>
+            <span className="text-xs text-slate-400 font-mono">{content.projects.length} projects</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs text-slate-300">
+              <thead className="bg-slate-950 text-slate-400 uppercase font-bold text-[10px] tracking-wider">
+                <tr>
+                  <th className="p-3 rounded-l-xl">Project</th>
+                  <th className="p-3">Owner</th>
+                  <th className="p-3 text-right rounded-r-xl">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/80">
+                {content.projects.length === 0 ? (
+                  <tr><td colSpan="3" className="p-6 text-center text-slate-500">No projects found.</td></tr>
+                ) : content.projects.map((project) => (
+                  <tr key={project._id} className="hover:bg-slate-800/40">
+                    <td className="p-3 font-semibold text-white">{project.title}</td>
+                    <td className="p-3 text-slate-400">{project.owner?.name || 'Unknown user'}</td>
+                    <td className="p-3 text-right">
+                      <button
+                        onClick={() => handleDeleteContent('project', project)}
+                        className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition"
+                        title={`Delete project ${project.title}`}
+                        aria-label={`Delete project ${project.title}`}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="bg-slate-900/80 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="text-lg font-extrabold text-white tracking-tight">Course Note Moderation</h3>
+            <span className="text-xs text-slate-400 font-mono">{content.notes.length} notes</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs text-slate-300">
+              <thead className="bg-slate-950 text-slate-400 uppercase font-bold text-[10px] tracking-wider">
+                <tr>
+                  <th className="p-3 rounded-l-xl">Note</th>
+                  <th className="p-3">Uploader</th>
+                  <th className="p-3 text-right rounded-r-xl">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/80">
+                {content.notes.length === 0 ? (
+                  <tr><td colSpan="3" className="p-6 text-center text-slate-500">No course notes found.</td></tr>
+                ) : content.notes.map((note) => (
+                  <tr key={note._id} className="hover:bg-slate-800/40">
+                    <td className="p-3">
+                      <p className="font-semibold text-white">{note.title}</p>
+                      <p className="text-[10px] text-slate-500">{note.course}</p>
+                    </td>
+                    <td className="p-3 text-slate-400">{note.uploadedBy?.name || 'Unknown user'}</td>
+                    <td className="p-3 text-right">
+                      <button
+                        onClick={() => handleDeleteContent('note', note)}
+                        className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition"
+                        title={`Delete note ${note.title}`}
+                        aria-label={`Delete note ${note.title}`}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     </div>

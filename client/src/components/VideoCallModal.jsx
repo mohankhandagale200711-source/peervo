@@ -8,6 +8,8 @@ export default function VideoCallModal({ activeChat, isOpen, onClose }) {
   const { socket } = useContext(SocketContext);
 
   const [stream, setStream] = useState(null);
+  const [remoteStream, setRemoteStream] = useState(null);
+  const [remotePlaybackBlocked, setRemotePlaybackBlocked] = useState(false);
   const [receivingCall, setReceivingCall] = useState(false);
   const [caller, setCaller] = useState('');
   const [callerName, setCallerName] = useState('');
@@ -40,18 +42,51 @@ export default function VideoCallModal({ activeChat, isOpen, onClose }) {
     ],
   };
 
+  const handleRemoteTrack = (event) => {
+    let incomingStream = event.streams?.[0];
+    if (!incomingStream) {
+      incomingStream = remoteStreamRef.current || new MediaStream();
+      if (!incomingStream.getTracks().some((track) => track.id === event.track.id)) {
+        incomingStream.addTrack(event.track);
+      }
+    }
+    remoteStreamRef.current = incomingStream;
+    setRemoteStream(incomingStream);
+    attachVideo(userVideoRef.current, incomingStream, true);
+  };
+
+  const monitorPeerConnection = (peer) => {
+    peer.onconnectionstatechange = () => {
+      if (peer.connectionState === 'failed') {
+        setCallError('Peer connection failed. The network may require a TURN relay to connect.');
+      }
+    };
+  };
+
+  const attachVideo = (videoElement, mediaStream, isRemote = false) => {
+    if (!videoElement || !mediaStream) return;
+    if (videoElement.srcObject !== mediaStream) {
+      videoElement.srcObject = mediaStream;
+    }
+
+    const playback = videoElement.play();
+    if (isRemote && playback?.then) {
+      playback
+        .then(() => setRemotePlaybackBlocked(false))
+        .catch((err) => {
+          if (err.name !== 'AbortError') setRemotePlaybackBlocked(true);
+        });
+    }
+  };
+
   const attachStreams = () => {
-    if (myVideoRef.current && streamRef.current) {
-      myVideoRef.current.srcObject = streamRef.current;
-    }
-    if (userVideoRef.current && remoteStreamRef.current) {
-      userVideoRef.current.srcObject = remoteStreamRef.current;
-    }
+    attachVideo(myVideoRef.current, streamRef.current);
+    attachVideo(userVideoRef.current, remoteStreamRef.current, true);
   };
 
   useEffect(() => {
     attachStreams();
-  }, [isOpen, callAccepted, receivingCall, stream]);
+  }, [isOpen, callAccepted, receivingCall, stream, remoteStream]);
 
   useEffect(() => {
     if (isOpen) {
@@ -85,6 +120,8 @@ export default function VideoCallModal({ activeChat, isOpen, onClose }) {
       streamRef.current = null;
     }
     remoteStreamRef.current = null;
+    setRemoteStream(null);
+    setRemotePlaybackBlocked(false);
     pendingCandidatesRef.current = [];
     remoteUserIdRef.current = null;
     callChatIdRef.current = null;
@@ -205,13 +242,8 @@ export default function VideoCallModal({ activeChat, isOpen, onClose }) {
 
     mediaStream.getTracks().forEach((track) => peer.addTrack(track, mediaStream));
 
-    peer.ontrack = (event) => {
-      const incomingStream = event.streams[0] || new MediaStream([event.track]);
-      remoteStreamRef.current = incomingStream;
-      if (userVideoRef.current) {
-        userVideoRef.current.srcObject = incomingStream;
-      }
-    };
+    peer.ontrack = handleRemoteTrack;
+    monitorPeerConnection(peer);
 
     peer.onicecandidate = (event) => {
       if (event.candidate) {
@@ -250,13 +282,8 @@ export default function VideoCallModal({ activeChat, isOpen, onClose }) {
 
     mediaStream.getTracks().forEach((track) => peer.addTrack(track, mediaStream));
 
-    peer.ontrack = (event) => {
-      const incomingStream = event.streams[0] || new MediaStream([event.track]);
-      remoteStreamRef.current = incomingStream;
-      if (userVideoRef.current) {
-        userVideoRef.current.srcObject = incomingStream;
-      }
-    };
+    peer.ontrack = handleRemoteTrack;
+    monitorPeerConnection(peer);
 
     peer.onicecandidate = (event) => {
       if (event.candidate) {
@@ -402,7 +429,18 @@ export default function VideoCallModal({ activeChat, isOpen, onClose }) {
           {/* Remote Peer Video Stream */}
           <div className="relative bg-slate-950 rounded-2xl overflow-hidden border border-slate-800 flex items-center justify-center min-h-[220px]">
             {callAccepted && !callEnded ? (
-              <video playsInline ref={userVideoRef} autoPlay className="w-full h-full object-cover" />
+              <>
+                <video playsInline ref={userVideoRef} autoPlay className="w-full h-full object-cover" />
+                {remotePlaybackBlocked && (
+                  <button
+                    type="button"
+                    onClick={() => attachVideo(userVideoRef.current, remoteStreamRef.current, true)}
+                    className="absolute inset-0 bg-slate-950/70 text-white text-sm font-semibold"
+                  >
+                    Click to play peer video
+                  </button>
+                )}
+              </>
             ) : (
               <div className="text-center p-6 text-slate-500">
                 <Sparkles className="w-10 h-10 mx-auto mb-2 opacity-40 animate-pulse" />

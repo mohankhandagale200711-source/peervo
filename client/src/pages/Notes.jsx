@@ -2,7 +2,7 @@ import React, { useState, useEffect, useContext } from 'react';
 import API from '../services/api';
 import NoteCard from '../components/NoteCard';
 import { AuthContext } from '../context/AuthContext';
-import { Search, FileText, Upload, Sparkles, Filter, BookOpen } from 'lucide-react';
+import { Search, Upload, Sparkles, BookOpen } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 export default function Notes() {
@@ -10,6 +10,7 @@ export default function Notes() {
   const [notes, setNotes] = useState([]);
   const [bookmarkedIds, setBookmarkedIds] = useState(new Set());
   const [loading, setLoading] = useState(true);
+  const [actionError, setActionError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCourse, setSelectedCourse] = useState('All');
 
@@ -39,6 +40,18 @@ export default function Notes() {
       console.error('Error fetching notes:', err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleDeleteNote = async (note) => {
+    if (!window.confirm(`Are you sure you want to delete "${note.title}"?`)) return;
+
+    setActionError('');
+    try {
+      await API.delete(`/notes/${note._id}`);
+      setNotes((currentNotes) => currentNotes.filter((item) => item._id !== note._id));
+    } catch (err) {
+      setActionError(err.response?.data?.message || 'Could not delete this note.');
     }
   };
 
@@ -125,6 +138,12 @@ export default function Notes() {
       </div>
 
       {/* Notes Grid */}
+      {actionError && (
+        <div role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+          {actionError}
+        </div>
+      )}
+
       {loading ? (
         <div className="py-20 text-center text-slate-400 flex items-center justify-center gap-2">
           <div className="w-5 h-5 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></div>
@@ -139,7 +158,12 @@ export default function Notes() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {notes.map((note) => (
-            <NoteCard key={note._id} note={note} isBookmarked={bookmarkedIds.has(note._id?.toString())} />
+            <NoteCard
+              key={note._id}
+              note={note}
+              isBookmarked={bookmarkedIds.has(note._id?.toString())}
+              onDelete={handleDeleteNote}
+            />
           ))}
         </div>
       )}

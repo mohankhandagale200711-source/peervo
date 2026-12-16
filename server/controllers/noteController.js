@@ -1,6 +1,8 @@
 const Note = require('../models/Note');
 const Notification = require('../models/Notification');
 const path = require('path');
+const { isAdminUser } = require('../config/adminConfig');
+const { cleanupContentReferences } = require('../utils/contentCleanup');
 
 // @desc    Upload course note (PDF/DOC/Image)
 // @route   POST /api/notes
@@ -173,11 +175,12 @@ const deleteNote = async (req, res) => {
       return res.status(404).json({ message: 'Note not found' });
     }
 
-    if (note.uploadedBy.toString() !== req.user._id.toString()) {
+    if (note.uploadedBy.toString() !== req.user._id.toString() && !isAdminUser(req.user)) {
       return res.status(403).json({ message: 'Not authorized to delete this note' });
     }
 
     await note.deleteOne();
+    await cleanupContentReferences('note', note._id);
     res.json({ message: 'Note deleted successfully' });
   } catch (error) {
     res.status(500).json({ message: error.message });

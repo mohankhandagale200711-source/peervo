@@ -7,6 +7,24 @@ const Notification = require('../models/Notification');
 const Bookmark = require('../models/Bookmark');
 const Chat = require('../models/Chat');
 
+// GET /api/admin/content
+const getAdminContent = async (_req, res) => {
+  try {
+    const [projects, notes] = await Promise.all([
+      Project.find()
+        .populate('owner', 'name email')
+        .sort({ createdAt: -1 }),
+      Note.find()
+        .populate('uploadedBy', 'name email')
+        .sort({ createdAt: -1 }),
+    ]);
+
+    res.json({ projects, notes });
+  } catch (err) {
+    res.status(500).json({ message: 'Error fetching project and note content', error: err.message });
+  }
+};
+
 // GET /api/admin/stats
 const getAdminStats = async (req, res) => {
   try {
@@ -77,6 +95,7 @@ const deleteUser = async (req, res) => {
 };
 
 module.exports = {
+  getAdminContent,
   getAdminStats,
   getAllStudents,
   deleteUser,
