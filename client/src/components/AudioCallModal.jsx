@@ -164,8 +164,8 @@ export default function AudioCallModal({ activeChat, isOpen, onClose, incomingCa
       }
     };
 
-    const handleEndedAudio = () => {
-      cleanupCall(false);
+    const handleEndedAudio = (data) => {
+      if (callChatIdRef.current && data?.chatId?.toString() === callChatIdRef.current.toString()) cleanupCall(false);
     };
 
     socket.on('call_accepted_audio', handleAcceptedAudio);

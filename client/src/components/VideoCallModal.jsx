@@ -230,8 +230,8 @@ export default function VideoCallModal({ activeChat, isOpen, onClose, incomingCa
       }
     };
 
-    const handleCallEnded = () => {
-      cleanupCall(false);
+    const handleCallEnded = (data) => {
+      if (callChatIdRef.current && data?.chatId?.toString() === callChatIdRef.current.toString()) cleanupCall(false);
     };
 
     socket.on('call_accepted', handleCallAccepted);

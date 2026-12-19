@@ -45,22 +45,25 @@ export function CallProvider({ children }) {
     const audio = (data) => receive('audio', data);
     const videoIce = (candidate) => bufferCallIceCandidate('video', candidate);
     const audioIce = (candidate) => bufferCallIceCandidate('audio', candidate);
-    const ended = (data) => {
-      if (currentCall.current?.chat._id?.toString() === data?.chatId?.toString()) closeCall();
+    const ended = (type, data) => {
+      const active = currentCall.current;
+      if (active?.type === type && active.chat._id?.toString() === data?.chatId?.toString()) closeCall();
     };
+    const videoEnded = (data) => ended('video', data);
+    const audioEnded = (data) => ended('audio', data);
     socket.on('call_incoming', video);
     socket.on('call_incoming_audio', audio);
     socket.on('ice_candidate', videoIce);
     socket.on('ice_candidate_audio', audioIce);
-    socket.on('call_ended', ended);
-    socket.on('call_ended_audio', ended);
+    socket.on('call_ended', videoEnded);
+    socket.on('call_ended_audio', audioEnded);
     return () => {
       socket.off('call_incoming', video);
       socket.off('call_incoming_audio', audio);
       socket.off('ice_candidate', videoIce);
       socket.off('ice_candidate_audio', audioIce);
-      socket.off('call_ended', ended);
-      socket.off('call_ended_audio', ended);
+      socket.off('call_ended', videoEnded);
+      socket.off('call_ended_audio', audioEnded);
     };
   }, [socket, closeCall, updateCall]);
 
