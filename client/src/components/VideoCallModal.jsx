@@ -39,19 +39,25 @@ export default function VideoCallModal({ activeChat, isOpen, onClose }) {
     iceServers: [
       { urls: 'stun:stun.l.google.com:19302' },
       { urls: 'stun:stun1.l.google.com:19302' },
+      { urls: 'stun:stun2.l.google.com:19302' },
+      { urls: 'stun:stun3.l.google.com:19302' },
     ],
   };
 
   const handleRemoteTrack = (event) => {
-    let incomingStream = event.streams?.[0];
-    if (!incomingStream) {
-      incomingStream = remoteStreamRef.current || new MediaStream();
-      if (!incomingStream.getTracks().some((track) => track.id === event.track.id)) {
-        incomingStream.addTrack(event.track);
-      }
+    const incomingStream = remoteStreamRef.current || new MediaStream();
+    if (event.streams?.[0]) {
+      event.streams[0].getTracks().forEach((track) => {
+        if (!incomingStream.getTracks().some((t) => t.id === track.id)) {
+          incomingStream.addTrack(track);
+        }
+      });
+    } else if (event.track && !incomingStream.getTracks().some((t) => t.id === event.track.id)) {
+      incomingStream.addTrack(event.track);
     }
+
     remoteStreamRef.current = incomingStream;
-    setRemoteStream(incomingStream);
+    setRemoteStream(new MediaStream(incomingStream.getTracks()));
     attachVideo(userVideoRef.current, incomingStream, true);
   };
 
@@ -72,9 +78,15 @@ export default function VideoCallModal({ activeChat, isOpen, onClose }) {
     const playback = videoElement.play();
     if (isRemote && playback?.then) {
       playback
-        .then(() => setRemotePlaybackBlocked(false))
+        .then(() => {
+          if (!videoElement.muted) setRemotePlaybackBlocked(false);
+        })
         .catch((err) => {
-          if (err.name !== 'AbortError') setRemotePlaybackBlocked(true);
+          if (err.name === 'AbortError') return;
+          // Autoplay with sound was blocked; mute to let video render immediately and offer unmute button
+          videoElement.muted = true;
+          setRemotePlaybackBlocked(true);
+          videoElement.play().catch(() => {});
         });
     }
   };
@@ -120,6 +132,13 @@ export default function VideoCallModal({ activeChat, isOpen, onClose }) {
       streamRef.current = null;
     }
     remoteStreamRef.current = null;
+    if (userVideoRef.current) {
+      userVideoRef.current.srcObject = null;
+      userVideoRef.current.muted = false;
+    }
+    if (myVideoRef.current) {
+      myVideoRef.current.srcObject = null;
+    }
     setRemoteStream(null);
     setRemotePlaybackBlocked(false);
     pendingCandidatesRef.current = [];
@@ -428,19 +447,27 @@ export default function VideoCallModal({ activeChat, isOpen, onClose }) {
 
           {/* Remote Peer Video Stream */}
           <div className="relative bg-slate-950 rounded-2xl overflow-hidden border border-slate-800 flex items-center justify-center min-h-[160px] sm:min-h-[220px]">
+            <video
+              playsInline
+              ref={userVideoRef}
+              autoPlay
+              className={callAccepted && !callEnded ? 'w-full h-full object-cover' : 'hidden'}
+            />
             {callAccepted && !callEnded ? (
-              <>
-                <video playsInline ref={userVideoRef} autoPlay className="w-full h-full object-cover" />
-                {remotePlaybackBlocked && (
-                  <button
-                    type="button"
-                    onClick={() => attachVideo(userVideoRef.current, remoteStreamRef.current, true)}
-                    className="absolute inset-0 bg-slate-950/70 text-white text-sm font-semibold"
-                  >
-                    Click to play peer video
-                  </button>
-                )}
-              </>
+              remotePlaybackBlocked && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (userVideoRef.current) {
+                      userVideoRef.current.muted = false;
+                      attachVideo(userVideoRef.current, remoteStreamRef.current, true);
+                    }
+                  }}
+                  className="absolute top-3 right-3 px-3 py-1.5 rounded-xl bg-indigo-600/90 hover:bg-indigo-500 text-white text-xs font-semibold shadow-lg"
+                >
+                  Tap to unmute audio
+                </button>
+              )
             ) : (
               <div className="text-center p-6 text-slate-500">
                 <Sparkles className="w-10 h-10 mx-auto mb-2 opacity-40 animate-pulse" />
