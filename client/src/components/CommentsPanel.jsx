@@ -34,7 +34,9 @@ export default function CommentsPanel({ type, itemId }) {
       const res = editing
         ? await API.put(`/comments/${editing}`, { text })
         : await API.post(`/comments/${type}/${itemId}`, { text, parentId: replyTo });
-      setComments((current) => editing ? current.map((c) => c._id === editing ? res.data : c) : [...current, res.data]);
+      setComments((current) => editing
+        ? current.map((c) => c._id?.toString() === editing?.toString() ? res.data : c)
+        : [...current, res.data]);
       notify(editing ? 'Comment updated.' : 'Comment posted.');
       reset();
     } catch (err) { notify(err.response?.data?.message || 'Could not save comment.', 'error'); }
@@ -44,8 +46,15 @@ export default function CommentsPanel({ type, itemId }) {
     if (!await confirm('Delete this comment and its replies?')) return;
     try {
       await API.delete(`/comments/${comment._id}`);
-      setComments((current) => current.filter((c) => c._id !== comment._id && c.parentId !== comment._id));
-      if (editing === comment._id || replyTo === comment._id) reset();
+      setComments((current) => current.filter((c) =>
+        c._id?.toString() !== comment._id?.toString() &&
+        c.parentId?.toString() !== comment._id?.toString()
+      ));
+      if (editing === comment._id || replyTo === comment._id ||
+          comments.some((item) =>
+            item._id?.toString() === editing?.toString() &&
+            item.parentId?.toString() === comment._id?.toString()
+          )) reset();
       notify('Comment deleted.');
     } catch (err) { notify(err.response?.data?.message || 'Could not delete comment.', 'error'); }
   };

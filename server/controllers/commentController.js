@@ -12,6 +12,8 @@ async function listComments(req, res) {
   try {
     const { type, id } = req.params;
     if (!modelFor(type) || !validId(id)) return res.status(400).json({ message: 'Invalid item.' });
+    const item = await modelFor(type).findById(id).select('_id');
+    if (!item) return res.status(404).json({ message: 'Item not found.' });
     const comments = await Comment.find({ itemType: type, itemId: id })
       .populate('author', 'name profilePic').sort({ createdAt: 1, _id: 1 });
     res.json(comments);

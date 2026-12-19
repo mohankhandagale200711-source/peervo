@@ -16,12 +16,9 @@ export default function ProjectCard({ project, onUpdate, onBookmarkChange, isBoo
     const params = new URLSearchParams(location.search);
     if (params.get('comments') === '1' && params.get('project') === project._id?.toString()) setShowComments(true);
   }, [location.key, location.search, project._id]);
-  const [liked, setLiked] = useState(
-    project.likedBy
-      ? project.likedBy.some((id) => (id?._id || id)?.toString() === user?._id?.toString())
-      : false
-  );
-  const [starCount, setStarCount] = useState(project.likedBy ? project.likedBy.length : 0);
+  const [likes, setLikes] = useState(project.likedBy || []);
+  const liked = Boolean(user?._id && likes.some((id) => (id?._id || id)?.toString() === user._id.toString()));
+  const starCount = likes.length;
   const [bookmarked, setBookmarked] = useState(initialBookmarked);
   const bookmarkPending = useRef(false);
   const [savingBookmark, setSavingBookmark] = useState(false);
@@ -31,6 +28,7 @@ export default function ProjectCard({ project, onUpdate, onBookmarkChange, isBoo
   useEffect(() => {
     setBookmarked(initialBookmarked);
   }, [initialBookmarked]);
+  useEffect(() => setLikes(project.likedBy || []), [project.likedBy]);
 
   const handleStar = async () => {
     if (!user || starring) return;
@@ -38,9 +36,7 @@ export default function ProjectCard({ project, onUpdate, onBookmarkChange, isBoo
     setActionError('');
     try {
       const res = await API.put(`/projects/${project._id}/star`);
-      const likes = res.data.likedBy || [];
-      setLiked(likes.some((id) => (id?._id || id)?.toString() === user._id?.toString()));
-      setStarCount(likes.length);
+      setLikes(res.data.likedBy || []);
       notify('Star updated.');
       if (onUpdate) onUpdate(res.data);
     } catch (err) {

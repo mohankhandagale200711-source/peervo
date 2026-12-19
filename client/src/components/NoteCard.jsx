@@ -24,7 +24,7 @@ export default function NoteCard({ note, isBookmarked: initialBookmarked = false
   const [starring, setStarring] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [actionError, setActionError] = useState('');
-  const liked = likes.some((id) => (id?._id || id)?.toString() === user?._id?.toString());
+  const liked = Boolean(user?._id && likes.some((id) => (id?._id || id)?.toString() === user._id.toString()));
 
   useEffect(() => {
     setBookmarked(initialBookmarked);

@@ -276,20 +276,24 @@ const sendMessage = async (req, res) => {
 
     const aiParticipant = message.chatId?.participants?.find((p) => p.email === 'ai@peervo.bot');
     if (aiParticipant) {
-      const aiReplyText = await getAiAnswer(text.trim());
-      let aiMessage = await Message.create({
-        chatId,
-        senderId: aiParticipant._id,
-        text: aiReplyText,
-        status: 'read',
-      });
-      aiMessage = await aiMessage.populate('senderId', 'name profilePic email');
-      await Chat.findByIdAndUpdate(chatId, { lastMessage: aiMessage._id });
-      if (io) {
-        io.to(chatId.toString()).emit('receive_message', { message: aiMessage, chat: message.chatId });
-        io.to(req.user._id.toString()).emit('receive_message', { message: aiMessage, chat: message.chatId });
+      try {
+        const aiReplyText = await getAiAnswer(text.trim());
+        let aiMessage = await Message.create({
+          chatId,
+          senderId: aiParticipant._id,
+          text: aiReplyText,
+          status: 'read',
+        });
+        aiMessage = await aiMessage.populate('senderId', 'name profilePic email');
+        await Chat.findByIdAndUpdate(chatId, { lastMessage: aiMessage._id });
+        if (io) {
+          io.to(chatId.toString()).emit('receive_message', { message: aiMessage, chat: message.chatId });
+          io.to(req.user._id.toString()).emit('receive_message', { message: aiMessage, chat: message.chatId });
+        }
+        return res.json({ ...message.toObject(), aiReply: aiMessage });
+      } catch (aiError) {
+        console.warn('REST AI reply failed after user message was saved:', aiError.message);
       }
-      return res.json({ ...message.toObject(), aiReply: aiMessage });
     }
 
     res.json(message);

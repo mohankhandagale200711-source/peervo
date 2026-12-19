@@ -1,22 +1,29 @@
 import React, { useState, useEffect, useContext, useRef } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import API from '../services/api';
 import ChatWindow from '../components/ChatWindow';
 import { AuthContext } from '../context/AuthContext';
 import { SocketContext } from '../context/SocketContext';
 import { MessageSquare, Users, Plus, X, Search } from 'lucide-react';
 import { getMediaUrl } from '../utils/urlHelper';
+import { useToast } from '../context/ToastContext';
 
 export default function Chat() {
   const { user } = useContext(AuthContext);
   const { socket, onlineUsers } = useContext(SocketContext);
   const location = useLocation();
+  const navigate = useNavigate();
+  const { notify } = useToast();
 
   const [chats, setChats] = useState([]);
   const [activeChat, setActiveChat] = useState(location.state?.selectedChat || null);
-  const [prefillText, setPrefillText] = useState(location.state?.prefillPrompt || '');
+  const [prefillText, setPrefillText] = useState('');
   const handledNavigation = useRef(null);
+  const chatRequest = useRef(null);
+  const chatListRequest = useRef(null);
   const [loading, setLoading] = useState(true);
+  const [listError, setListError] = useState('');
+  const [listAttempt, setListAttempt] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
 
   // Mobile View state: show sidebar list or active conversation
@@ -32,54 +39,59 @@ export default function Chat() {
   useEffect(() => {
     const startChatWithUser = location.state?.startChatWithUser;
     if (startChatWithUser && user) {
-      const initChat = async () => {
-        try {
-          const res = await API.post('/chat', { userId: startChatWithUser._id });
-          const chat = res.data;
-          setChats((current) => [chat, ...current.filter((item) => item._id !== chat._id)]);
-          setActiveChat(chat);
-          setShowMobileChatWindow(true);
-          // Clear navigation state so it doesn't re-trigger
-          window.history.replaceState({}, document.title);
-        } catch (err) {
-          console.error('Error creating chat with user:', err);
-        }
-      };
-      initChat();
-    }
-  }, [location.state, user]);
-
-  const fetchChats = async () => {
-    try {
-      setLoading(true);
-      const res = await API.get('/chat');
-      setChats((current) => [...res.data, ...current.filter((item) => !res.data.some((chat) => chat._id === item._id))]);
-      const promptFromState = location.state?.prefillPrompt;
-      if (promptFromState && res.data.length > 0) {
-        const aiChat = res.data.find((c) =>
-          c.participants?.some((p) => p.email === 'ai@peervo.bot')
-        );
-        if (aiChat) {
-          setActiveChat(aiChat);
-          setPrefillText(promptFromState);
-          setShowMobileChatWindow(true);
-          window.history.replaceState({}, document.title);
-          return;
-        }
+      let cancelled = false;
+      if (chatRequest.current?.key !== location.key) {
+        chatRequest.current = { key: location.key, promise: API.post('/chat', { userId: startChatWithUser._id }) };
       }
-      if (!activeChat && !location.state?.startChatWithUser && res.data.length > 0 && window.innerWidth >= 768) {
-        setActiveChat(res.data[0]);
-      }
-    } catch (err) {
-      console.error('Error fetching chats:', err);
-    } finally {
-      setLoading(false);
+      chatRequest.current.promise.then((res) => {
+        if (cancelled) return;
+        const chat = res.data;
+        setChats((current) => [chat, ...current.filter((item) => item._id !== chat._id)]);
+        setActiveChat(chat);
+        setShowMobileChatWindow(true);
+        navigate(location.pathname + location.search + location.hash, { replace: true, state: null });
+      }).catch(() => {
+        if (!cancelled) {
+          notify('Could not open this conversation. Please try again.', 'error');
+          navigate(location.pathname + location.search + location.hash, { replace: true, state: null });
+        }
+      });
+      return () => { cancelled = true; };
     }
-  };
+  }, [location.key, location.state, location.pathname, location.search, location.hash, user, navigate, notify]);
 
   useEffect(() => {
-    fetchChats();
-  }, []);
+    let cancelled = false;
+    setLoading(true);
+    setListError('');
+    if (!chatListRequest.current) chatListRequest.current = API.get('/chat');
+    chatListRequest.current.then((res) => {
+      if (cancelled) return;
+      setChats((current) => [...res.data, ...current.filter((item) => !res.data.some((chat) => chat._id === item._id))]);
+      if (!location.state?.startChatWithUser && !location.state?.prefillPrompt && !location.state?.selectedChatId && res.data.length > 0 && window.innerWidth >= 768) {
+        setActiveChat((current) => current || res.data[0]);
+      }
+    }).catch(() => {
+      if (!cancelled) setListError('Could not load conversations. Please try again.');
+    }).finally(() => {
+      if (!cancelled) setLoading(false);
+    });
+    return () => { cancelled = true; };
+    // The initial navigation determines the default conversation.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listAttempt]);
+
+  useEffect(() => {
+    const prompt = location.state?.prefillPrompt;
+    if (!prompt || handledNavigation.current === location.key) return;
+    const aiChat = chats.find((chat) => chat.participants?.some((p) => p.email === 'ai@peervo.bot'));
+    if (!aiChat) return;
+    handledNavigation.current = location.key;
+    setActiveChat(aiChat);
+    setPrefillText(prompt);
+    setShowMobileChatWindow(true);
+    navigate(location.pathname + location.search + location.hash, { replace: true, state: null });
+  }, [chats, location.key, location.state, location.pathname, location.search, location.hash, navigate]);
 
   useEffect(() => {
     if (handledNavigation.current === location.key) return;
@@ -147,7 +159,7 @@ export default function Chat() {
       setAllUsers(res.data.filter((u) => u._id?.toString() !== user?._id?.toString()));
       setShowGroupModal(true);
     } catch (err) {
-      console.error('Failed to load students for group chat:', err);
+      notify('Could not load students for the group. Please try again.', 'error');
     }
   };
 
@@ -168,7 +180,7 @@ export default function Chat() {
       setGroupName('');
       setSelectedUserIds([]);
     } catch (err) {
-      console.error('Error creating group chat:', err);
+      notify(err.response?.data?.message || 'Could not create the group. Please try again.', 'error');
     }
   };
 
@@ -221,7 +233,7 @@ export default function Chat() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search messages..."
+            placeholder="Search conversations..."
             className="w-full pl-9 pr-3 py-2 bg-slate-800/80 border border-slate-700/80 rounded-xl text-white text-xs focus:outline-none focus:border-indigo-500 transition"
           />
         </div>
@@ -230,6 +242,11 @@ export default function Chat() {
         <div className="flex-1 overflow-y-auto space-y-1 pr-1">
           {loading ? (
             <div className="p-8 text-center text-xs text-slate-500">Loading chats...</div>
+          ) : listError ? (
+            <div role="alert" className="p-6 text-center text-xs text-rose-300">
+              <p>{listError}</p>
+              <button onClick={() => { chatListRequest.current = null; setListAttempt((n) => n + 1); }} className="mt-3 underline">Try again</button>
+            </div>
           ) : filteredChats.length === 0 ? (
             <div className="p-8 text-center text-xs text-slate-500">No conversations yet.</div>
           ) : (

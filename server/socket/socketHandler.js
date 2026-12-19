@@ -156,19 +156,22 @@ const socketHandler = (io) => {
         const aiParticipant = chat.participants.find((participant) => participant.email === 'ai@peervo.bot');
         if (aiParticipant) {
           io.to(userId).emit('typing', chatId.toString());
-          const aiReplyText = await getAiAnswer(text.trim());
-          let aiMessage = await Message.create({
-            chatId,
-            senderId: aiParticipant._id,
-            text: aiReplyText,
-            status: 'read',
-          });
-          aiMessage = await aiMessage.populate('senderId', 'name profilePic email');
-          await Chat.findByIdAndUpdate(chatId, { lastMessage: aiMessage._id });
-          io.to(userId).emit('stop_typing', chatId.toString());
-          io.to(chatId.toString()).emit('stop_typing', chatId.toString());
-          io.to(chatId.toString()).emit('receive_message', { message: aiMessage, chat });
-          io.to(userId).emit('receive_message', { message: aiMessage, chat });
+          try {
+            const aiReplyText = await getAiAnswer(text.trim());
+            let aiMessage = await Message.create({
+              chatId,
+              senderId: aiParticipant._id,
+              text: aiReplyText,
+              status: 'read',
+            });
+            aiMessage = await aiMessage.populate('senderId', 'name profilePic email');
+            await Chat.findByIdAndUpdate(chatId, { lastMessage: aiMessage._id });
+            io.to(chatId.toString()).emit('receive_message', { message: aiMessage, chat });
+            io.to(userId).emit('receive_message', { message: aiMessage, chat });
+          } finally {
+            io.to(userId).emit('stop_typing', chatId.toString());
+            io.to(chatId.toString()).emit('stop_typing', chatId.toString());
+          }
           return;
         }
 

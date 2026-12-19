@@ -19,6 +19,7 @@ test('HTTP browsing flow returns counts, paged projects and discussions', async 
     return [{ _id: id, title: 'Third project' }];
   });
   t.mock.method(Project, 'populate', async (items) => items);
+  t.mock.method(Project, 'findById', () => ({ select: async () => ({ _id: id }) }));
   t.mock.method(Comment, 'find', () => ({ populate() { return this; }, sort: async () => [{ _id: id, text: 'Hello' }] }));
   const app = express();
   app.get('/api/stats', getStats);

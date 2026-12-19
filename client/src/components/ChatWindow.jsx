@@ -19,6 +19,9 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
   const [messages, setMessages] = useState([]);
   const [newMessage, setNewMessage] = useState('');
   const [sendError, setSendError] = useState('');
+  const [messageLoadError, setMessageLoadError] = useState('');
+  const [messagesLoading, setMessagesLoading] = useState(false);
+  const [messageLoadAttempt, setMessageLoadAttempt] = useState(0);
 
   useEffect(() => {
     if (prefillPrompt) {
@@ -48,21 +51,22 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
     if (!activeChat) return;
 
     let cancelled = false;
+    setMessagesLoading(true);
+    setMessageLoadError('');
     const fetchMessages = async () => {
       try {
         const res = await API.get(`/chat/messages/${activeChat._id}`);
         if (cancelled) return;
-        setMessages((current) => {
-          const ids = new Set(res.data.map((message) => message._id?.toString()));
-          return [...res.data, ...current.filter((message) => !ids.has(message._id?.toString()))];
-        });
+        setMessages(res.data);
 
         if (socket) {
           socket.emit('join_chat', activeChat._id);
           socket.emit('mark_message_read', { chatId: activeChat._id, userId: user._id });
         }
       } catch (err) {
-        console.error('Error fetching chat messages:', err);
+        if (!cancelled) setMessageLoadError('Could not load messages. Please try again.');
+      } finally {
+        if (!cancelled) setMessagesLoading(false);
       }
     };
 
@@ -78,7 +82,7 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
       socket.off('connect', handleReconnect);
       if (socket.connected) socket.emit('leave_chat', activeChat._id);
     };
-  }, [activeChat, socket, user]);
+  }, [activeChat, socket, user, messageLoadAttempt]);
 
   useEffect(() => {
     if (!socket) return;
@@ -224,7 +228,9 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
   const editMessage = async (id, text) => {
     try {
       const { data } = await API.put(`/chat/messages/${id}`, { text });
-      setMessages((items) => items.map((item) => item._id === id ? data.message : item));
+      setMessages((items) => items.map((item) =>
+        item._id?.toString() === id?.toString() ? data.message : item
+      ));
       notify('Message updated.');
       return true;
     } catch (err) { notify(err.response?.data?.message || 'Could not edit message.', 'error'); return false; }
@@ -232,7 +238,9 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
   const deleteMessage = async (id) => {
     try {
       await API.delete(`/chat/messages/${id}`);
-      setMessages((items) => items.filter((item) => item._id !== id));
+      setMessages((items) => items.filter((item) =>
+        item._id?.toString() !== id?.toString()
+      ));
       notify('Message deleted.');
     } catch (err) { notify(err.response?.data?.message || 'Could not delete message.', 'error'); }
   };
@@ -336,6 +344,11 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
 
       {/* Messages Feed */}
       <div ref={messagesContainerRef} className="flex-1 min-h-0 p-3 sm:p-4 overflow-y-auto space-y-2 bg-slate-950/40">
+        {messagesLoading && <p className="text-center text-xs text-slate-400">Loading messages…</p>}
+        {messageLoadError && <div role="alert" className="text-center text-xs text-rose-300">
+          <p>{messageLoadError}</p>
+          <button onClick={() => setMessageLoadAttempt((n) => n + 1)} className="mt-2 underline">Try again</button>
+        </div>}
         {messages.map((msg, index) => (
           <MessageBubble
             key={msg._id || index}
