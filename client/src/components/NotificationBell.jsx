@@ -26,9 +26,9 @@ export default function NotificationBell() {
     if (notif.type === 'message') {
       navigate('/chat', { state: { selectedChatId: notif.itemRef?.itemId } });
     } else if (notif.itemRef?.itemType === 'project') {
-      navigate(`/explore?project=${notif.itemRef.itemId}`);
+      navigate(`/explore?project=${notif.itemRef.itemId}${notif.type === 'comment' ? '&comments=1' : ''}`);
     } else if (notif.itemRef?.itemType === 'note') {
-      navigate(`/notes?note=${notif.itemRef.itemId}`);
+      navigate(`/notes?note=${notif.itemRef.itemId}${notif.type === 'comment' ? '&comments=1' : ''}`);
     }
   };
 

@@ -2,7 +2,7 @@ import React, { useState, useContext, useEffect, useRef } from 'react';
 import { Star, Bookmark, ExternalLink, Github, Code2, Trash2, Sparkles } from 'lucide-react';
 import { AuthContext } from '../context/AuthContext';
 import API from '../services/api';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { getMediaUrl } from '../utils/urlHelper';
 import CommentsPanel from './CommentsPanel';
 import { useToast } from '../context/ToastContext';
@@ -10,7 +10,12 @@ import { useToast } from '../context/ToastContext';
 export default function ProjectCard({ project, onUpdate, onBookmarkChange, isBookmarked: initialBookmarked = false, onDelete }) {
   const { user } = useContext(AuthContext);
   const { notify } = useToast();
+  const location = useLocation();
   const [showComments, setShowComments] = useState(false);
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('comments') === '1' && params.get('project') === project._id?.toString()) setShowComments(true);
+  }, [location.key, location.search, project._id]);
   const [liked, setLiked] = useState(
     project.likedBy
       ? project.likedBy.some((id) => (id?._id || id)?.toString() === user?._id?.toString())

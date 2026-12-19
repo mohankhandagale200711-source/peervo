@@ -8,6 +8,7 @@ export default function CommentsPanel({ type, itemId }) {
   const { notify, confirm } = useToast();
   const [comments, setComments] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [error, setError] = useState('');
   const [text, setText] = useState('');
   const [replyTo, setReplyTo] = useState(null);
@@ -22,12 +23,12 @@ export default function CommentsPanel({ type, itemId }) {
     }).catch(() => { if (!controller.signal.aborted) setError('Could not load comments.'); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [type, itemId]);
+  }, [type, itemId, loadAttempt]);
 
   const reset = () => { setText(''); setReplyTo(null); setEditing(null); };
   const submit = async (event) => {
     event.preventDefault();
-    if (!text.trim() || busy) return;
+    if (!text.trim() || busy || loading || error) return;
     setBusy(true);
     try {
       const res = editing
@@ -62,10 +63,10 @@ export default function CommentsPanel({ type, itemId }) {
 
   return <section className="mt-4 space-y-3 border-t border-slate-800 pt-4">
     <h4 className="font-bold text-white">Discussion</h4>
-    {loading ? <p className="text-xs text-slate-400">Loading comments…</p> : error ? <p role="alert" className="text-xs text-rose-300">{error}</p> :
+    {loading ? <p className="text-xs text-slate-400">Loading comments…</p> : error ? <p role="alert" className="text-xs text-rose-300">{error} <button onClick={() => setLoadAttempt((n) => n + 1)} className="underline">Retry</button></p> :
       comments.length === 0 ? <p className="text-xs text-slate-400">Be the first to comment.</p> : comments.filter((c) => !c.parentId).map((root) =>
         <React.Fragment key={root._id}>{renderComment(root)}{comments.filter((c) => c.parentId === root._id).map((c) => renderComment(c, true))}</React.Fragment>)}
-    {user && <form onSubmit={submit} className="space-y-2">
+    {user && !loading && !error && <form onSubmit={submit} className="space-y-2">
       {(replyTo || editing) && <div className="text-xs text-indigo-300">{editing ? 'Editing comment' : 'Replying to comment'} <button type="button" onClick={reset} className="underline">Cancel</button></div>}
       <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} placeholder="Write a comment…" required className="w-full rounded-xl bg-slate-800 p-3 text-sm text-white" />
       <button disabled={busy || !text.trim()} className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{editing ? 'Save edit' : 'Post comment'}</button>

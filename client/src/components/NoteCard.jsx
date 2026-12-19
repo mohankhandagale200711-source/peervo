@@ -3,13 +3,19 @@ import { Download, Bookmark, Sparkles, Tag, Trash2, Star } from 'lucide-react';
 import { AuthContext } from '../context/AuthContext';
 import API from '../services/api';
 import { getMediaUrl } from '../utils/urlHelper';
+import { useLocation } from 'react-router-dom';
 import CommentsPanel from './CommentsPanel';
 import { useToast } from '../context/ToastContext';
 
 export default function NoteCard({ note, isBookmarked: initialBookmarked = false, onDownload, onUpdate, onBookmarkChange, onDelete }) {
   const { user } = useContext(AuthContext);
   const { notify } = useToast();
+  const location = useLocation();
   const [showComments, setShowComments] = useState(false);
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('comments') === '1' && params.get('note') === note._id?.toString()) setShowComments(true);
+  }, [location.key, location.search, note._id]);
   const [downloads, setDownloads] = useState(note.downloads || 0);
   const [bookmarked, setBookmarked] = useState(initialBookmarked);
   const bookmarkPending = useRef(false);

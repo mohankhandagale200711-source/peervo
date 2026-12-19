@@ -42,6 +42,7 @@ export default function Notes() {
     if (sharedNoteId) {
       const next = new URLSearchParams(searchParams);
       next.delete('note');
+      next.delete('comments');
       setSearchParams(next, { replace: true });
     }
   };

@@ -79,6 +79,7 @@ export default function Explore() {
     if (sharedProjectId) {
       const next = new URLSearchParams(searchParams);
       next.delete('project');
+      next.delete('comments');
       setSearchParams(next, { replace: true });
     }
   };
