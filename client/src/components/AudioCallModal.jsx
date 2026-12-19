@@ -262,7 +262,7 @@ export default function AudioCallModal({ activeChat, isOpen, onClose }) {
     cleanupCall(true);
   };
 
-  if (!isOpen && !receivingCall) return null;
+  if (!isOpen && !receivingCall && !callAccepted) return null;
 
   return (
     <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-start sm:items-center justify-center overflow-y-auto p-2 sm:p-4">
