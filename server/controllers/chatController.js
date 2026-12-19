@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 const Chat = require('../models/Chat');
 const Message = require('../models/Message');
@@ -31,8 +32,8 @@ const accessChat = async (req, res) => {
   try {
     const { userId } = req.body;
 
-    if (!userId) {
-      return res.status(400).json({ message: 'UserId parameter is required' });
+    if (!userId || !mongoose.Types.ObjectId.isValid(userId)) {
+      return res.status(400).json({ message: 'Valid userId parameter is required' });
     }
 
     // Check if chat already exists between these 2 users
@@ -173,6 +174,9 @@ const createGroupChat = async (req, res) => {
 const fetchMessages = async (req, res) => {
   try {
     const { chatId } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(chatId)) {
+      return res.status(400).json({ message: 'Invalid chat ID' });
+    }
 
     const chat = await Chat.findById(chatId);
     if (!chat) {
@@ -223,8 +227,8 @@ const sendMessage = async (req, res) => {
   try {
     const { chatId, text } = req.body;
 
-    if (!chatId || typeof text !== 'string' || !text.trim() || text.length > 10000) {
-      return res.status(400).json({ message: 'Chat ID and text are required' });
+    if (!chatId || !mongoose.Types.ObjectId.isValid(chatId) || typeof text !== 'string' || !text.trim() || text.length > 10000) {
+      return res.status(400).json({ message: 'Valid chat ID and text are required' });
     }
 
     const chatRecord = await Chat.findById(chatId);

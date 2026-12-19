@@ -73,20 +73,46 @@ const deleteUser = async (req, res) => {
       return res.status(400).json({ message: 'Invalid student user ID' });
     }
 
+    if (userId === req.user._id.toString()) {
+      return res.status(400).json({ message: 'Admins cannot delete their own account' });
+    }
+
     const user = await User.findByIdAndDelete(userId);
     if (!user) {
       return res.status(404).json({ message: 'User not found or already deleted' });
     }
 
-    // Cascade delete user projects, notes, bookmarks, notifications, and messages
+    // Collect owned project/note IDs so other users' bookmarks & notifications are also cleaned up
+    const [ownedProjects, ownedNotes] = await Promise.all([
+      Project.find({ owner: userId }).select('_id'),
+      Note.find({ uploadedBy: userId }).select('_id'),
+    ]);
+    const projectIds = ownedProjects.map((p) => p._id);
+    const noteIds = ownedNotes.map((n) => n._id);
+
+    // Cascade delete user projects, notes, bookmarks, notifications, messages, and orphaned chats
     await Promise.all([
       Project.deleteMany({ owner: userId }),
       Note.deleteMany({ uploadedBy: userId }),
-      Bookmark.deleteMany({ userId }),
-      Notification.deleteMany({ $or: [{ userId }, { fromUser: userId }] }),
+      Bookmark.deleteMany({
+        $or: [
+          { userId },
+          ...(projectIds.length ? [{ itemType: 'project', itemId: { $in: projectIds } }] : []),
+          ...(noteIds.length ? [{ itemType: 'note', itemId: { $in: noteIds } }] : []),
+        ],
+      }),
+      Notification.deleteMany({
+        $or: [
+          { userId },
+          { fromUser: userId },
+          ...(projectIds.length ? [{ 'itemRef.itemType': 'project', 'itemRef.itemId': { $in: projectIds } }] : []),
+          ...(noteIds.length ? [{ 'itemRef.itemType': 'note', 'itemRef.itemId': { $in: noteIds } }] : []),
+        ],
+      }),
       Message.deleteMany({ senderId: userId }),
       Chat.updateMany({ participants: userId }, { $pull: { participants: userId } }),
     ]);
+    await Chat.deleteMany({ $expr: { $lt: [{ $size: '$participants' }, 2] } });
 
     res.json({ message: 'Student user and all associated records deleted successfully' });
   } catch (err) {

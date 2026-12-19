@@ -318,6 +318,7 @@ echo "Primary Tech: " . implode(", ", $skills);
               <iframe
                 srcDoc={code}
                 title="Preview"
+                sandbox="allow-scripts"
                 className="w-full h-full bg-white rounded-b-2xl border-none"
               />
             ) : (

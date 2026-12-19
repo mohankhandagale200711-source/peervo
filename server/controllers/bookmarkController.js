@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const Bookmark = require('../models/Bookmark');
 
 const bookmarkPopulateOptions = {
@@ -69,6 +70,9 @@ const addBookmark = async (req, res) => {
 const removeBookmark = async (req, res) => {
   try {
     const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: 'Invalid bookmark or item ID' });
+    }
 
     // Check if parameter is object id or item deletion
     let bookmark = await Bookmark.findById(id);

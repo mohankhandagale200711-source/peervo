@@ -1,6 +1,8 @@
+const mongoose = require('mongoose');
 const Note = require('../models/Note');
 const Notification = require('../models/Notification');
 const { escapeRegex } = require('../utils/escapeRegex');
+const { sanitizeUrl } = require('../utils/sanitizeUrl');
 const path = require('path');
 const fs = require('fs');
 const cloudinary = require('cloudinary').v2;
@@ -32,7 +34,11 @@ const createNote = async (req, res) => {
       else if (['.doc', '.docx', '.ppt', '.pptx', '.txt'].includes(ext)) fileType = 'doc';
       else fileType = 'pdf';
     } else {
-      fileUrl = req.body.fileUrl;
+      const safeFileUrl = sanitizeUrl(req.body.fileUrl, { allowRelativeUpload: true });
+      if (!safeFileUrl) {
+        return res.status(400).json({ message: 'Note file URL must start with http:// or https://' });
+      }
+      fileUrl = safeFileUrl;
       fileType = req.body.fileType || 'pdf';
     }
 
@@ -139,6 +145,9 @@ const getNoteById = async (req, res) => {
 // @access  Private
 const starNote = async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid note ID' });
+    }
     const note = await Note.findById(req.params.id);
 
     if (!note) {
@@ -186,6 +195,9 @@ const starNote = async (req, res) => {
 // @access  Private
 const deleteNote = async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid note ID' });
+    }
     const note = await Note.findById(req.params.id);
 
     if (!note) {
@@ -209,6 +221,9 @@ const deleteNote = async (req, res) => {
 // @access  Public
 const incrementDownloads = async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid note ID' });
+    }
     const note = await Note.findByIdAndUpdate(
       req.params.id,
       { $inc: { downloads: 1 } },
@@ -230,6 +245,9 @@ const incrementDownloads = async (req, res) => {
 // @access  Public
 const downloadNoteFile = async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid note ID' });
+    }
     const note = await Note.findById(req.params.id);
     if (!note || !note.fileUrl) {
       return res.status(404).json({ message: 'Note file not found' });

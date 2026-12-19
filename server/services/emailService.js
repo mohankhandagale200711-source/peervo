@@ -51,6 +51,7 @@ const sendViaBrevo = async ({ apiKey, senderEmail, toEmail, subject, text, html 
       textContent: text,
       htmlContent: html,
     }),
+    signal: AbortSignal.timeout(15000),
   });
 
   if (!response.ok) {
@@ -73,6 +74,7 @@ const sendViaWebhook = async ({ webhookUrl, toEmail, subject, text, html }) => {
     body: JSON.stringify({ to: toEmail, subject, text, html }),
     // Apps Script redirects; follow them
     redirect: 'follow',
+    signal: AbortSignal.timeout(15000),
   });
 
   if (!response.ok) {

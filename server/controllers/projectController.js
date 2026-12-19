@@ -1,6 +1,8 @@
+const mongoose = require('mongoose');
 const Project = require('../models/Project');
 const Notification = require('../models/Notification');
 const { escapeRegex } = require('../utils/escapeRegex');
+const { sanitizeUrl } = require('../utils/sanitizeUrl');
 const { isAdminUser } = require('../config/adminConfig');
 const { cleanupContentReferences } = require('../utils/contentCleanup');
 
@@ -15,11 +17,21 @@ const createProject = async (req, res) => {
       return res.status(400).json({ message: 'Title and description are required' });
     }
 
+    const safeGithubLink = githubLink ? sanitizeUrl(githubLink) : '';
+    const safeLiveLink = liveLink ? sanitizeUrl(liveLink) : '';
+    if (safeGithubLink === null || safeLiveLink === null) {
+      return res.status(400).json({ message: 'GitHub and live demo links must start with http:// or https://' });
+    }
+
     let screenshotUrl = '';
     if (req.file) {
       screenshotUrl = req.file.secure_url || req.file.path || `/uploads/${req.file.filename}`;
     } else if (req.body.screenshot) {
-      screenshotUrl = req.body.screenshot;
+      const safeScreenshot = sanitizeUrl(req.body.screenshot, { allowRelativeUpload: true });
+      if (safeScreenshot === null) {
+        return res.status(400).json({ message: 'Invalid screenshot URL' });
+      }
+      screenshotUrl = safeScreenshot;
     }
 
     const techArray = Array.isArray(techStack)
@@ -30,8 +42,8 @@ const createProject = async (req, res) => {
       title,
       description,
       techStack: techArray,
-      githubLink: githubLink || '',
-      liveLink: liveLink || '',
+      githubLink: safeGithubLink,
+      liveLink: safeLiveLink,
       screenshot: screenshotUrl,
       owner: req.user._id,
       likedBy: [],
@@ -94,6 +106,9 @@ const getProjects = async (req, res) => {
 // @access  Public
 const getProjectById = async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid project ID' });
+    }
     const project = await Project.findById(req.params.id)
       .populate('owner', 'name email profilePic bio skills education')
       .populate('likedBy', 'name profilePic');
@@ -113,6 +128,9 @@ const getProjectById = async (req, res) => {
 // @access  Private
 const updateProject = async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid project ID' });
+    }
     const project = await Project.findById(req.params.id);
 
     if (!project) {
@@ -127,8 +145,20 @@ const updateProject = async (req, res) => {
 
     if (title) project.title = title;
     if (description) project.description = description;
-    if (githubLink !== undefined) project.githubLink = githubLink;
-    if (liveLink !== undefined) project.liveLink = liveLink;
+    if (githubLink !== undefined) {
+      const safeGithubLink = githubLink ? sanitizeUrl(githubLink) : '';
+      if (safeGithubLink === null) {
+        return res.status(400).json({ message: 'GitHub link must start with http:// or https://' });
+      }
+      project.githubLink = safeGithubLink;
+    }
+    if (liveLink !== undefined) {
+      const safeLiveLink = liveLink ? sanitizeUrl(liveLink) : '';
+      if (safeLiveLink === null) {
+        return res.status(400).json({ message: 'Live demo link must start with http:// or https://' });
+      }
+      project.liveLink = safeLiveLink;
+    }
     if (techStack) {
       project.techStack = Array.isArray(techStack)
         ? techStack
@@ -153,6 +183,9 @@ const updateProject = async (req, res) => {
 // @access  Private
 const deleteProject = async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid project ID' });
+    }
     const project = await Project.findById(req.params.id);
 
     if (!project) {
@@ -176,6 +209,9 @@ const deleteProject = async (req, res) => {
 // @access  Private
 const starProject = async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid project ID' });
+    }
     const project = await Project.findById(req.params.id);
 
     if (!project) {

@@ -1,14 +1,19 @@
+const mongoose = require('mongoose');
 const User = require('../models/User');
 const Project = require('../models/Project');
 const Note = require('../models/Note');
 const { isAdminUser } = require('../config/adminConfig');
 const { escapeRegex } = require('../utils/escapeRegex');
+const { sanitizeUrl } = require('../utils/sanitizeUrl');
 
 // @desc    Get user profile by ID with projects & notes
 // @route   GET /api/users/:id
 // @access  Public / Protected
 const getUserById = async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid user ID' });
+    }
     const user = await User.findById(req.params.id).select('-password');
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
@@ -33,6 +38,9 @@ const getUserById = async (req, res) => {
 // @access  Private
 const updateProfile = async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid user ID' });
+    }
     const user = await User.findById(req.params.id);
 
     if (!user) {
@@ -57,7 +65,11 @@ const updateProfile = async (req, res) => {
     if (req.file) {
       user.profilePic = req.file.secure_url || req.file.path || `/uploads/${req.file.filename}`;
     } else if (req.body.profilePic) {
-      user.profilePic = req.body.profilePic;
+      const safePic = sanitizeUrl(req.body.profilePic, { allowRelativeUpload: true });
+      if (safePic === null) {
+        return res.status(400).json({ message: 'Profile picture URL must start with http:// or https://' });
+      }
+      user.profilePic = safePic;
     }
 
     const updatedUser = await user.save();

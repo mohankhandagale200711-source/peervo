@@ -108,10 +108,14 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
       if (room === activeChat?._id) setIsTyping(false);
     };
 
-    const handleReadUpdate = ({ chatId }) => {
-      if (chatId === activeChat?._id) {
+    const handleReadUpdate = ({ chatId, userId: readerId }) => {
+      if (chatId?.toString() === activeChat?._id?.toString()) {
         setMessages((prev) =>
-          prev.map((m) => ({ ...m, status: 'read' }))
+          prev.map((m) => {
+            const sender = (m.senderId?._id || m.senderId)?.toString();
+            if (readerId && sender === readerId.toString()) return m;
+            return { ...m, status: 'read' };
+          })
         );
       }
     };
