@@ -1,5 +1,6 @@
 const Project = require('../models/Project');
 const Notification = require('../models/Notification');
+const { escapeRegex } = require('../utils/escapeRegex');
 const { isAdminUser } = require('../config/adminConfig');
 const { cleanupContentReferences } = require('../utils/contentCleanup');
 
@@ -52,25 +53,28 @@ const getProjects = async (req, res) => {
     let query = {};
 
     if (search) {
+      const safeSearch = escapeRegex(search);
       query.$or = [
-        { title: { $regex: search, $options: 'i' } },
-        { description: { $regex: search, $options: 'i' } },
+        { title: { $regex: safeSearch, $options: 'i' } },
+        { description: { $regex: safeSearch, $options: 'i' } },
+        { techStack: { $regex: safeSearch, $options: 'i' } },
       ];
     }
 
     if (tech) {
-      query.techStack = { $regex: tech, $options: 'i' };
+      query.techStack = { $regex: escapeRegex(tech), $options: 'i' };
     }
 
     let sortOptions = { createdAt: -1 };
     if (sort === 'trending') {
-      // Sort by length of likedBy array descending with safety limit
-      const projects = await Project.find(query)
-        .populate('owner', 'name email profilePic')
-        .limit(200)
-        .lean();
-      
-      projects.sort((a, b) => (b.likedBy ? b.likedBy.length : 0) - (a.likedBy ? a.likedBy.length : 0));
+      const projects = await Project.aggregate([
+        { $match: query },
+        { $addFields: { likeCount: { $size: { $ifNull: ['$likedBy', []] } } } },
+        { $sort: { likeCount: -1, createdAt: -1, _id: -1 } },
+        { $limit: 200 },
+        { $project: { likeCount: 0 } },
+      ]);
+      await Project.populate(projects, { path: 'owner', select: 'name email profilePic' });
       return res.json(projects);
     }
 

@@ -2,6 +2,7 @@ const User = require('../models/User');
 const Project = require('../models/Project');
 const Note = require('../models/Note');
 const { isAdminUser } = require('../config/adminConfig');
+const { escapeRegex } = require('../utils/escapeRegex');
 
 // @desc    Get user profile by ID with projects & notes
 // @route   GET /api/users/:id
@@ -80,14 +81,15 @@ const searchUsers = async (req, res) => {
 
     const searchQuery = query || name;
     if (searchQuery) {
+      const safeSearch = escapeRegex(searchQuery);
       filter.$or = [
-        { name: { $regex: searchQuery, $options: 'i' } },
-        { skills: { $regex: searchQuery, $options: 'i' } },
+        { name: { $regex: safeSearch, $options: 'i' } },
+        { skills: { $regex: safeSearch, $options: 'i' } },
       ];
     }
 
     if (skill) {
-      filter.skills = { $regex: skill, $options: 'i' };
+      filter.skills = { $regex: escapeRegex(skill), $options: 'i' };
     }
 
     const users = await User.find(filter).select('-password').sort({ name: 1 });

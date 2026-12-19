@@ -31,6 +31,11 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
 
   const messagesEndRef = useRef(null);
   const messagesContainerRef = useRef(null);
+  const typingTimeoutRef = useRef(null);
+
+  useEffect(() => () => {
+    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+  }, []);
 
   const otherUser = activeChat?.isGroup
     ? null
@@ -182,7 +187,8 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
     if (!socket || !activeChat) return;
 
     socket.emit('typing', activeChat._id);
-    setTimeout(() => {
+    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+    typingTimeoutRef.current = setTimeout(() => {
       socket.emit('stop_typing', activeChat._id);
     }, 2500);
   };

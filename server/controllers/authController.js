@@ -8,6 +8,17 @@ const { randomInt } = require('crypto');
 const { setSessionCookie, clearSessionCookie } = require('../utils/sessionCookie');
 
 const authRateLimits = new Map();
+const MAX_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
+const pruneTimer = setInterval(() => {
+  const now = Date.now();
+  for (const [key, timestamps] of authRateLimits.entries()) {
+    const active = timestamps.filter((ts) => now - ts < MAX_RATE_LIMIT_WINDOW_MS);
+    if (active.length === 0) authRateLimits.delete(key);
+    else authRateLimits.set(key, active);
+  }
+}, 5 * 60 * 1000);
+if (pruneTimer.unref) pruneTimer.unref();
+
 const consumeRateLimit = (store, key, limit, windowMs) => {
   const now = Date.now();
   const recent = (store.get(key) || []).filter((timestamp) => now - timestamp < windowMs);

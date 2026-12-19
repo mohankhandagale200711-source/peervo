@@ -34,7 +34,17 @@ export default function AudioCallModal({ activeChat, isOpen, onClose }) {
     iceServers: [
       { urls: 'stun:stun.l.google.com:19302' },
       { urls: 'stun:stun1.l.google.com:19302' },
+      { urls: 'stun:stun2.l.google.com:19302' },
+      { urls: 'stun:stun3.l.google.com:19302' },
     ],
+  };
+
+  const monitorPeerConnection = (peer) => {
+    peer.onconnectionstatechange = () => {
+      if (peer.connectionState === 'failed') {
+        setCallError('Audio connection failed. The network may require a TURN relay to connect.');
+      }
+    };
   };
 
   useEffect(() => {
@@ -170,6 +180,7 @@ export default function AudioCallModal({ activeChat, isOpen, onClose }) {
 
     const peer = new RTCPeerConnection(rtcConfig);
     peerConnectionRef.current = peer;
+    monitorPeerConnection(peer);
 
     mediaStream.getTracks().forEach((track) => peer.addTrack(track, mediaStream));
 
@@ -213,6 +224,7 @@ export default function AudioCallModal({ activeChat, isOpen, onClose }) {
 
     const peer = new RTCPeerConnection(rtcConfig);
     peerConnectionRef.current = peer;
+    monitorPeerConnection(peer);
 
     mediaStream.getTracks().forEach((track) => peer.addTrack(track, mediaStream));
 

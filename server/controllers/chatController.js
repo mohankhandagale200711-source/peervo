@@ -137,18 +137,22 @@ const createGroupChat = async (req, res) => {
     }
 
     if (typeof users === 'string') {
-      users = JSON.parse(users);
+      try {
+        users = JSON.parse(users);
+      } catch {
+        return res.status(400).json({ message: 'Invalid users list format' });
+      }
     }
 
-    if (users.length < 1) {
-      return res.status(400).json({ message: 'More than 2 users are required to form a group chat' });
+    if (!Array.isArray(users) || users.length < 1) {
+      return res.status(400).json({ message: 'Please select at least one teammate to form a group chat' });
     }
 
-    users.push(req.user._id);
+    const uniqueParticipants = [...new Set([...users.map((id) => id.toString()), req.user._id.toString()])];
 
     const groupChat = await Chat.create({
-      chatName: name,
-      participants: users,
+      chatName: name.trim(),
+      participants: uniqueParticipants,
       isGroup: true,
       groupAdmin: req.user._id,
     });

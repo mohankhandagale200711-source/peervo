@@ -29,7 +29,8 @@ export default function Bookmarks() {
     fetchBookmarks();
   }, []);
 
-  const filteredBookmarks = bookmarks.filter((b) => {
+  const validBookmarks = bookmarks.filter((b) => Boolean(b.itemId));
+  const filteredBookmarks = validBookmarks.filter((b) => {
     if (filterType === 'all') return true;
     return b.itemType === filterType;
   });
@@ -57,7 +58,7 @@ export default function Bookmarks() {
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            All ({bookmarks.length})
+            All ({validBookmarks.length})
           </button>
           <button
             onClick={() => setFilterType('project')}

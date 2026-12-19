@@ -1,5 +1,6 @@
 const Note = require('../models/Note');
 const Notification = require('../models/Notification');
+const { escapeRegex } = require('../utils/escapeRegex');
 const path = require('path');
 const fs = require('fs');
 const cloudinary = require('cloudinary').v2;
@@ -63,7 +64,7 @@ const createNote = async (req, res) => {
 const getNotesByCourse = async (req, res) => {
   try {
     const courseName = decodeURIComponent(req.params.course);
-    const notes = await Note.find({ course: { $regex: new RegExp(`^${courseName}$`, 'i') } })
+    const notes = await Note.find({ course: { $regex: new RegExp(`^${escapeRegex(courseName)}$`, 'i') } })
       .populate('uploadedBy', 'name email profilePic')
       .sort({ createdAt: -1 });
 
@@ -83,28 +84,31 @@ const searchNotes = async (req, res) => {
     let query = {};
 
     if (searchText) {
+      const safeSearch = escapeRegex(searchText);
       query.$or = [
-        { title: { $regex: searchText, $options: 'i' } },
-        { course: { $regex: searchText, $options: 'i' } },
-        { tags: { $regex: searchText, $options: 'i' } },
+        { title: { $regex: safeSearch, $options: 'i' } },
+        { course: { $regex: safeSearch, $options: 'i' } },
+        { tags: { $regex: safeSearch, $options: 'i' } },
       ];
     }
 
     if (course) {
-      query.course = { $regex: course, $options: 'i' };
+      query.course = { $regex: escapeRegex(course), $options: 'i' };
     }
 
     if (tag) {
-      query.tags = { $regex: tag, $options: 'i' };
+      query.tags = { $regex: escapeRegex(tag), $options: 'i' };
     }
 
     if (sort === 'trending') {
-      const notes = await Note.find(query)
-        .populate('uploadedBy', 'name email profilePic')
-        .limit(200)
-        .lean();
-      
-      notes.sort((a, b) => (b.likedBy ? b.likedBy.length : 0) - (a.likedBy ? a.likedBy.length : 0));
+      const notes = await Note.aggregate([
+        { $match: query },
+        { $addFields: { likeCount: { $size: { $ifNull: ['$likedBy', []] } } } },
+        { $sort: { likeCount: -1, createdAt: -1, _id: -1 } },
+        { $limit: 200 },
+        { $project: { likeCount: 0 } },
+      ]);
+      await Note.populate(notes, { path: 'uploadedBy', select: 'name email profilePic' });
       return res.json(notes);
     }
 
@@ -114,6 +118,17 @@ const searchNotes = async (req, res) => {
       .limit(200);
 
     res.json(notes);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// Get a note for links from the dashboard and notifications.
+const getNoteById = async (req, res) => {
+  try {
+    const note = await Note.findById(req.params.id).populate('uploadedBy', 'name email profilePic');
+    if (!note) return res.status(404).json({ message: 'Note not found' });
+    res.json(note);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -285,6 +300,7 @@ module.exports = {
   createNote,
   getNotesByCourse,
   searchNotes,
+  getNoteById,
   starNote,
   deleteNote,
   incrementDownloads,
