@@ -1,5 +1,13 @@
 const Bookmark = require('../models/Bookmark');
 
+const bookmarkPopulateOptions = {
+  path: 'itemId',
+  populate: [
+    { path: 'owner', select: 'name email profilePic', strictPopulate: false },
+    { path: 'uploadedBy', select: 'name email profilePic', strictPopulate: false },
+  ],
+};
+
 // @desc    Get all saved bookmarks for logged-in user
 // @route   GET /api/bookmarks
 // @access  Private
@@ -8,13 +16,7 @@ const getBookmarks = async (req, res) => {
     // Only return bookmarks belonging to the authenticated user
     const userId = req.user._id;
     const bookmarks = await Bookmark.find({ userId })
-      .populate({
-        path: 'itemId',
-        populate: [
-          { path: 'owner', select: 'name email profilePic' },
-          { path: 'uploadedBy', select: 'name email profilePic' },
-        ],
-      })
+      .populate(bookmarkPopulateOptions)
       .sort({ createdAt: -1 });
 
     res.json(bookmarks);
@@ -53,13 +55,7 @@ const addBookmark = async (req, res) => {
       itemModel,
     });
 
-    const populated = await Bookmark.findById(bookmark._id).populate({
-      path: 'itemId',
-      populate: [
-        { path: 'owner', select: 'name email profilePic' },
-        { path: 'uploadedBy', select: 'name email profilePic' },
-      ],
-    });
+    const populated = await Bookmark.findById(bookmark._id).populate(bookmarkPopulateOptions);
 
     res.status(201).json(populated);
   } catch (error) {
