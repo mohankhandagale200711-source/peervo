@@ -7,6 +7,7 @@ const {
   starNote,
   deleteNote,
   incrementDownloads,
+  downloadNoteFile,
 } = require('../controllers/noteController');
 const { protect } = require('../middleware/authMiddleware');
 const upload = require('../middleware/uploadMiddleware');
@@ -23,5 +24,6 @@ router.route('/:id')
 
 router.put('/:id/star', protect, starNote);
 router.put('/:id/download', incrementDownloads);
+router.get('/:id/file', downloadNoteFile);
 
 module.exports = router;

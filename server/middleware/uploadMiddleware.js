@@ -104,11 +104,14 @@ const storage = {
       }
 
       if (cloudinaryConfigured) {
-        const publicId = `${file.fieldname}-${crypto.randomUUID()}`;
+        const isImage = imageExtensions.has(extension);
+        const publicId = isImage
+          ? `${file.fieldname}-${crypto.randomUUID()}`
+          : `${file.fieldname}-${crypto.randomUUID()}.${extension}`;
         const uploaded = await cloudinary.uploader.upload(temporaryPath, {
           folder: 'peervo',
           public_id: publicId,
-          resource_type: 'auto',
+          resource_type: isImage ? 'image' : 'raw',
         });
         await fs.promises.unlink(temporaryPath);
         return callback(null, {

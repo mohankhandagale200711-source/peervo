@@ -1,6 +1,8 @@
 const Note = require('../models/Note');
 const Notification = require('../models/Notification');
 const path = require('path');
+const fs = require('fs');
+const cloudinary = require('cloudinary').v2;
 const { isAdminUser } = require('../config/adminConfig');
 const { cleanupContentReferences } = require('../utils/contentCleanup');
 
@@ -208,6 +210,77 @@ const incrementDownloads = async (req, res) => {
   }
 };
 
+// @desc    Stream or download note file (handles Cloudinary ACL/PDF restrictions)
+// @route   GET /api/notes/:id/file
+// @access  Public
+const downloadNoteFile = async (req, res) => {
+  try {
+    const note = await Note.findById(req.params.id);
+    if (!note || !note.fileUrl) {
+      return res.status(404).json({ message: 'Note file not found' });
+    }
+
+    const fileUrl = note.fileUrl.trim();
+    const safeTitle = (note.title || 'peervo-note').replace(/[^a-zA-Z0-9._-]+/g, '_');
+
+    // Local /uploads/ file in development
+    if (fileUrl.startsWith('/uploads/')) {
+      const localPath = path.join(__dirname, '../uploads', path.basename(fileUrl));
+      if (!fs.existsSync(localPath)) {
+        return res.status(404).json({ message: 'Local note file not found' });
+      }
+      return res.sendFile(localPath);
+    }
+
+    if (!fileUrl.startsWith('http://') && !fileUrl.startsWith('https://')) {
+      return res.status(400).json({ message: 'Invalid note file URL' });
+    }
+
+    const sendUpstream = async (upstream) => {
+      const contentType = upstream.headers.get('content-type') || (note.fileType === 'pdf' ? 'application/pdf' : 'application/octet-stream');
+      const extFromUrl = path.extname(new URL(fileUrl).pathname).replace(/^\./, '') || note.fileType || 'pdf';
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Content-Disposition', `inline; filename="${safeTitle}.${extFromUrl}"`);
+      const buffer = Buffer.from(await upstream.arrayBuffer());
+      return res.send(buffer);
+    };
+
+    const directResp = await fetch(fileUrl);
+    if (directResp.ok) {
+      return await sendUpstream(directResp);
+    }
+
+    // Fallback for Cloudinary PDFs/docs blocked by public delivery ACL (401 deny or ACL failure)
+    const cloudinaryConfigured = Boolean(
+      process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET
+    );
+    if (cloudinaryConfigured && fileUrl.includes('res.cloudinary.com/')) {
+      const parsed = new URL(fileUrl);
+      const match = parsed.pathname.match(/^\/[^/]+\/(image|raw|video)\/upload\/(?:v\d+\/)?(.+)$/);
+      if (match) {
+        const resourceType = match[1];
+        const fullPublicPath = decodeURIComponent(match[2]);
+        const ext = path.extname(fullPublicPath).replace(/^\./, '');
+        const publicId = resourceType === 'raw' ? fullPublicPath : fullPublicPath.replace(/\.[^.]+$/, '');
+        const signedUrl = cloudinary.utils.private_download_url(
+          publicId,
+          resourceType === 'raw' ? '' : ext,
+          { resource_type: resourceType, type: 'upload' }
+        );
+        const signedResp = await fetch(signedUrl);
+        if (signedResp.ok) {
+          return await sendUpstream(signedResp);
+        }
+      }
+    }
+
+    return res.status(directResp.status || 502).json({ message: 'Unable to retrieve note file from storage' });
+  } catch (error) {
+    console.error('Error downloading note file:', error);
+    res.status(500).json({ message: error.message || 'Failed to retrieve note file' });
+  }
+};
+
 module.exports = {
   createNote,
   getNotesByCourse,
@@ -215,4 +288,5 @@ module.exports = {
   starNote,
   deleteNote,
   incrementDownloads,
+  downloadNoteFile,
 };

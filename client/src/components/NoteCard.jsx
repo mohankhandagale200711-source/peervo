@@ -18,7 +18,9 @@ export default function NoteCard({ note, isBookmarked: initialBookmarked = false
       setDownloads((prev) => prev + 1);
       await API.put(`/notes/${note._id}/download`);
       if (onDownload) onDownload(note._id);
-      window.open(getMediaUrl(note.fileUrl), '_blank');
+      const baseUrl = (API.defaults.baseURL || '').replace(/\/+$/, '');
+      const downloadUrl = baseUrl ? `${baseUrl}/notes/${note._id}/file` : getMediaUrl(note.fileUrl);
+      window.open(downloadUrl, '_blank', 'noopener,noreferrer');
     } catch (err) {
       console.error('Download error:', err);
     }
