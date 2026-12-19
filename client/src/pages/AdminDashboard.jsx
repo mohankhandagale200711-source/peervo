@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useContext } from 'react';
 import API from '../services/api';
+import { useToast } from '../context/ToastContext';
 import { SocketContext } from '../context/SocketContext';
 import { Users, FolderGit2, FileText, MessageSquare, ShieldCheck, Trash2, RefreshCw, Sparkles, Activity } from 'lucide-react';
 import { getMediaUrl } from '../utils/urlHelper';
 
 export default function AdminDashboard() {
+  const { notify, confirm } = useToast();
   const { onlineUsers } = useContext(SocketContext);
   const [stats, setStats] = useState(null);
   const [students, setStudents] = useState([]);
@@ -62,15 +64,24 @@ export default function AdminDashboard() {
   }, []);
 
   const handleDeleteStudent = async (userId, userName) => {
-    if (!window.confirm(`Are you sure you want to delete student account "${userName}" and all their data?`)) return;
+    if (!await confirm(`Are you sure you want to delete student account "${userName}" and all their data?`)) return;
     try {
       await API.delete(`/admin/user/${userId}`);
-      setStudents(students.filter((s) => s._id !== userId));
-      const deletedProjects = content.projects.filter((project) => (project.owner?._id || project.owner) === userId).length;
-      const deletedNotes = content.notes.filter((note) => (note.uploadedBy?._id || note.uploadedBy) === userId).length;
+      notify('Student deleted.');
+      setStudents(students.filter((s) => s._id?.toString() !== userId?.toString()));
+      const deletedProjects = content.projects.filter((project) =>
+        (project.owner?._id || project.owner)?.toString() === userId?.toString()
+      ).length;
+      const deletedNotes = content.notes.filter((note) =>
+        (note.uploadedBy?._id || note.uploadedBy)?.toString() === userId?.toString()
+      ).length;
       setContent((current) => ({
-        projects: current.projects.filter((project) => (project.owner?._id || project.owner) !== userId),
-        notes: current.notes.filter((note) => (note.uploadedBy?._id || note.uploadedBy) !== userId),
+        projects: current.projects.filter((project) =>
+          (project.owner?._id || project.owner)?.toString() !== userId?.toString()
+        ),
+        notes: current.notes.filter((note) =>
+          (note.uploadedBy?._id || note.uploadedBy)?.toString() !== userId?.toString()
+        ),
       }));
       setStats((current) => current && ({
         ...current,
@@ -86,10 +97,11 @@ export default function AdminDashboard() {
 
   const handleDeleteContent = async (type, item) => {
     const itemLabel = type === 'note' ? 'course note' : 'project';
-    if (!window.confirm(`Are you sure you want to delete ${itemLabel} "${item.title}"?`)) return;
+    if (!await confirm(`Are you sure you want to delete ${itemLabel} "${item.title}"?`)) return;
 
     try {
       await API.delete(`/${type === 'note' ? 'notes' : 'projects'}/${item._id}`);
+      notify('Content deleted.');
       const collection = type === 'note' ? 'notes' : 'projects';
       setContent((current) => ({
         ...current,

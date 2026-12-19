@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext } from 'react';
+import React, { useState, useEffect, useContext, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import API from '../services/api';
 import ChatWindow from '../components/ChatWindow';
@@ -15,6 +15,7 @@ export default function Chat() {
   const [chats, setChats] = useState([]);
   const [activeChat, setActiveChat] = useState(location.state?.selectedChat || null);
   const [prefillText, setPrefillText] = useState(location.state?.prefillPrompt || '');
+  const handledNavigation = useRef(null);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -35,6 +36,7 @@ export default function Chat() {
         try {
           const res = await API.post('/chat', { userId: startChatWithUser._id });
           const chat = res.data;
+          setChats((current) => [chat, ...current.filter((item) => item._id !== chat._id)]);
           setActiveChat(chat);
           setShowMobileChatWindow(true);
           // Clear navigation state so it doesn't re-trigger
@@ -51,7 +53,7 @@ export default function Chat() {
     try {
       setLoading(true);
       const res = await API.get('/chat');
-      setChats(res.data);
+      setChats((current) => [...res.data, ...current.filter((item) => !res.data.some((chat) => chat._id === item._id))]);
       const promptFromState = location.state?.prefillPrompt;
       if (promptFromState && res.data.length > 0) {
         const aiChat = res.data.find((c) =>
@@ -78,6 +80,17 @@ export default function Chat() {
   useEffect(() => {
     fetchChats();
   }, []);
+
+  useEffect(() => {
+    if (handledNavigation.current === location.key) return;
+    const id = location.state?.selectedChatId;
+    const selected = id && chats.find((chat) => chat._id?.toString() === id.toString());
+    if (selected) {
+      handledNavigation.current = location.key;
+      setActiveChat(selected);
+      setShowMobileChatWindow(true);
+    }
+  }, [location.key, chats]);
 
   useEffect(() => {
     if (!socket) return;
@@ -109,27 +122,29 @@ export default function Chat() {
       updateChatPreview(sentMsg);
     };
 
-    const handleIncomingCallOnMobile = () => {
-      setShowMobileChatWindow(true);
+    const handleChanged = ({ chatId, lastMessage }) => {
+      setChats((items) => items.map((chat) =>
+        chat._id?.toString() === chatId?.toString() ? { ...chat, lastMessage } : chat
+      ));
     };
 
     socket.on('receive_message', handleReceiveMessage);
     socket.on('message_sent', handleMessageSent);
-    socket.on('call_incoming', handleIncomingCallOnMobile);
-    socket.on('call_incoming_audio', handleIncomingCallOnMobile);
+    socket.on('message_updated', handleChanged);
+    socket.on('message_deleted', handleChanged);
 
     return () => {
       socket.off('receive_message', handleReceiveMessage);
       socket.off('message_sent', handleMessageSent);
-      socket.off('call_incoming', handleIncomingCallOnMobile);
-      socket.off('call_incoming_audio', handleIncomingCallOnMobile);
+      socket.off('message_updated', handleChanged);
+      socket.off('message_deleted', handleChanged);
     };
   }, [socket]);
 
   const openGroupModal = async () => {
     try {
       const res = await API.get('/users/search');
-      setAllUsers(res.data.filter((u) => u._id !== user._id));
+      setAllUsers(res.data.filter((u) => u._id?.toString() !== user?._id?.toString()));
       setShowGroupModal(true);
     } catch (err) {
       console.error('Failed to load students for group chat:', err);
@@ -146,7 +161,7 @@ export default function Chat() {
         users: JSON.stringify(selectedUserIds),
       });
 
-      setChats([res.data, ...chats]);
+      setChats((current) => [res.data, ...current]);
       setActiveChat(res.data);
       setShowMobileChatWindow(true);
       setShowGroupModal(false);
@@ -282,8 +297,9 @@ export default function Chat() {
       {/* Main Chat Window (Hidden on mobile when list is displayed) */}
       <div className={`flex-1 min-h-0 ${!showMobileChatWindow ? 'hidden md:flex' : 'flex'}`}>
         <ChatWindow
+          key={activeChat?._id || 'no-chat'}
           activeChat={activeChat}
-          prefillPrompt={prefillText}
+          prefillPrompt={activeChat ? prefillText : ''}
           onClearPrefill={() => setPrefillText('')}
           onBack={() => setShowMobileChatWindow(false)}
         />

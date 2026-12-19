@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useContext } from 'react';
 import { useParams } from 'react-router-dom';
 import API from '../services/api';
+import { useToast } from '../context/ToastContext';
 import ProfileCard from '../components/ProfileCard';
 import ProjectCard from '../components/ProjectCard';
 import NoteCard from '../components/NoteCard';
@@ -8,6 +9,7 @@ import { AuthContext } from '../context/AuthContext';
 import { FolderGit2, FileText, X, Save } from 'lucide-react';
 
 export default function Profile() {
+  const { notify } = useToast();
   const { id } = useParams();
   const { user, updateUser } = useContext(AuthContext);
   const profileId = id || user?._id;
@@ -27,31 +29,56 @@ export default function Profile() {
   const [avatarFile, setAvatarFile] = useState(null);
   const [saving, setSaving] = useState(false);
   const [profileError, setProfileError] = useState('');
-
-  const fetchProfile = async () => {
-    if (!profileId) return;
-    try {
-      setLoading(true);
-      const res = await API.get(`/users/${profileId}`);
-      setStudent(res.data);
-      if (user && user._id === profileId) {
-        setEditForm({
-          name: res.data.name || '',
-          bio: res.data.bio || '',
-          education: res.data.education || '',
-          skills: Array.isArray(res.data.skills) ? res.data.skills.join(', ') : '',
-        });
-      }
-    } catch (err) {
-      console.error('Error fetching profile:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [bookmarkedIds, setBookmarkedIds] = useState(new Set());
+  const [bookmarkRevision, setBookmarkRevision] = useState(0);
+  const userId = user?._id;
 
   useEffect(() => {
-    fetchProfile();
-  }, [profileId]);
+    const controller = new AbortController();
+    setStudent(null);
+    setShowEditModal(false);
+    setAvatarFile(null);
+    setLoading(Boolean(profileId));
+    const load = async () => {
+      try {
+        const res = await API.get(`/users/${profileId}`, { signal: controller.signal });
+        if (controller.signal.aborted) return;
+        setStudent(res.data);
+        if (userId?.toString() === profileId?.toString()) {
+          setEditForm({
+            name: res.data.name || '',
+            bio: res.data.bio || '',
+            education: res.data.education || '',
+            skills: Array.isArray(res.data.skills) ? res.data.skills.join(', ') : '',
+          });
+        }
+      } catch (err) {
+        if (!controller.signal.aborted) console.error('Error fetching profile:', err);
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    };
+    if (profileId) load();
+    return () => controller.abort();
+  }, [profileId, userId]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setBookmarkedIds(new Set());
+    if (userId) {
+      API.get('/bookmarks', { signal: controller.signal }).then((res) => {
+        if (!controller.signal.aborted) {
+          setBookmarkedIds(new Set(res.data.filter((item) => item.itemId)
+            .map((item) => `${item.itemType}:${item.itemId._id || item.itemId}`)));
+        }
+      }).catch((err) => {
+        if (!controller.signal.aborted) console.error('Error loading bookmarks:', err);
+      });
+    }
+    return () => controller.abort();
+  }, [userId, bookmarkRevision]);
+
+  const refreshBookmarks = () => setBookmarkRevision((revision) => revision + 1);
 
   const handleUpdateProfile = async (e) => {
     e.preventDefault();
@@ -73,7 +100,9 @@ export default function Profile() {
 
       updateUser(res.data);
       setStudent((prev) => ({ ...prev, ...res.data }));
+      setAvatarFile(null);
       setShowEditModal(false);
+      notify('Profile saved.');
     } catch (err) {
       console.error('Error updating profile:', err);
       setProfileError(err.response?.data?.message || 'Failed to save profile changes.');
@@ -124,7 +153,8 @@ export default function Profile() {
         student.projects && student.projects.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {student.projects.map((p) => (
-              <ProjectCard key={p._id} project={{ ...p, owner: student }} />
+              <ProjectCard key={p._id} project={{ ...p, owner: student }}
+                isBookmarked={bookmarkedIds.has(`project:${p._id}`)} onUpdate={refreshBookmarks} />
             ))}
           </div>
         ) : (
@@ -135,7 +165,8 @@ export default function Profile() {
       ) : student.notes && student.notes.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {student.notes.map((n) => (
-            <NoteCard key={n._id} note={{ ...n, uploadedBy: student }} />
+            <NoteCard key={n._id} note={{ ...n, uploadedBy: student }}
+              isBookmarked={bookmarkedIds.has(`note:${n._id}`)} onUpdate={refreshBookmarks} />
           ))}
         </div>
       ) : (
@@ -149,7 +180,7 @@ export default function Profile() {
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-start sm:items-center justify-center overflow-y-auto p-2 sm:p-4">
           <div className="bg-slate-900 border border-slate-800 w-full max-w-md max-h-[calc(100dvh-1rem)] overflow-y-auto rounded-2xl sm:rounded-3xl p-4 sm:p-8 shadow-2xl relative">
             <button
-              onClick={() => setShowEditModal(false)}
+              onClick={() => { setAvatarFile(null); setShowEditModal(false); }}
               className="absolute top-5 right-5 text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800"
             >
               <X className="w-5 h-5" />

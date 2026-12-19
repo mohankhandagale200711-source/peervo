@@ -1,18 +1,31 @@
 import React, { useState, useEffect, useContext } from 'react';
 import API from '../services/api';
+import { useDebouncedValue, usePagedResults } from '../hooks/usePagedResults';
+import { useToast } from '../context/ToastContext';
 import NoteCard from '../components/NoteCard';
 import { AuthContext } from '../context/AuthContext';
 import { Search, Upload, Sparkles, BookOpen } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 
 export default function Notes() {
   const { user } = useContext(AuthContext);
-  const [notes, setNotes] = useState([]);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const sharedNoteId = searchParams.get('note');
   const [bookmarkedIds, setBookmarkedIds] = useState(new Set());
-  const [loading, setLoading] = useState(true);
   const [actionError, setActionError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCourse, setSelectedCourse] = useState('All');
+  const debouncedSearch = useDebouncedValue(searchQuery.trim());
+  const { notify, confirm } = useToast();
+  const results = usePagedResults(sharedNoteId ? `/notes/${encodeURIComponent(sharedNoteId)}` : '/notes/search',
+    { q: debouncedSearch, course: selectedCourse === 'All' ? undefined : selectedCourse }, { single: Boolean(sharedNoteId) });
+  const { items: notes, loading, error: loadError, hasMore, loadingMore, loadMore, retry } = results;
+  const updateBookmark = (id, saved) => setBookmarkedIds((current) => {
+    const next = new Set(current);
+    if (saved) next.add(id.toString());
+    else next.delete(id.toString());
+    return next;
+  });
 
   const courses = [
     'All',
@@ -25,31 +38,22 @@ export default function Notes() {
     'Software Engineering',
   ];
 
-  const fetchNotes = async () => {
-    setLoading(true);
-    try {
-      let url = '/notes/search';
-      const params = new URLSearchParams();
-      if (searchQuery) params.append('q', searchQuery);
-      if (selectedCourse !== 'All') params.append('course', selectedCourse);
-      if (params.toString()) url += `?${params.toString()}`;
-
-      const res = await API.get(url);
-      setNotes(res.data);
-    } catch (err) {
-      console.error('Error fetching notes:', err);
-    } finally {
-      setLoading(false);
+  const clearSharedNote = () => {
+    if (sharedNoteId) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('note');
+      setSearchParams(next, { replace: true });
     }
   };
 
   const handleDeleteNote = async (note) => {
-    if (!window.confirm(`Are you sure you want to delete "${note.title}"?`)) return;
+    if (!await confirm(`Are you sure you want to delete "${note.title}"?`)) return;
 
     setActionError('');
     try {
       await API.delete(`/notes/${note._id}`);
-      setNotes((currentNotes) => currentNotes.filter((item) => item._id !== note._id));
+      results.setItems((currentNotes) => currentNotes.filter((item) => item._id !== note._id));
+      notify('Note deleted.');
     } catch (err) {
       setActionError(err.response?.data?.message || 'Could not delete this note.');
     }
@@ -69,9 +73,6 @@ export default function Notes() {
       .catch(() => {});
   }, [user]);
 
-  useEffect(() => {
-    fetchNotes();
-  }, [searchQuery, selectedCourse]);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -113,7 +114,7 @@ export default function Notes() {
           <input
             type="text"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => { clearSharedNote(); setSearchQuery(e.target.value); }}
             placeholder="Search notes by title, course, or tags (e.g. Normalization, 3NF)..."
             className="w-full pl-12 pr-4 py-3 bg-slate-900/80 border border-slate-800 rounded-2xl text-white text-sm focus:outline-none focus:border-indigo-500 shadow-xl transition backdrop-blur-xl"
           />
@@ -124,7 +125,7 @@ export default function Notes() {
           {courses.map((course) => (
             <button
               key={course}
-              onClick={() => setSelectedCourse(course)}
+              onClick={() => { clearSharedNote(); setSelectedCourse(course); }}
               className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition border ${
                 selectedCourse === course
                   ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white border-indigo-500 shadow-lg shadow-indigo-600/25'
@@ -138,6 +139,9 @@ export default function Notes() {
       </div>
 
       {/* Notes Grid */}
+      {sharedNoteId && (
+        <button onClick={clearSharedNote} className="text-sm text-indigo-300 hover:underline">Show all notes</button>
+      )}
       {actionError && (
         <div role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
           {actionError}
@@ -148,6 +152,11 @@ export default function Notes() {
         <div className="py-20 text-center text-slate-400 flex items-center justify-center gap-2">
           <div className="w-5 h-5 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></div>
           <span>Loading course notes...</span>
+        </div>
+      ) : loadError && notes.length === 0 ? (
+        <div role="alert" className="py-12 text-center text-rose-300">
+          <p>{loadError}</p>
+          <button onClick={retry} className="mt-3 underline">Try again</button>
         </div>
       ) : notes.length === 0 ? (
         <div className="py-20 text-center bg-slate-900/40 border border-slate-800/80 rounded-3xl">
@@ -162,11 +171,18 @@ export default function Notes() {
               key={note._id}
               note={note}
               isBookmarked={bookmarkedIds.has(note._id?.toString())}
+              onBookmarkChange={updateBookmark}
               onDelete={handleDeleteNote}
             />
           ))}
         </div>
       )}
+      {hasMore && !sharedNoteId && <div className="text-center">
+        {loadError && <p role="alert" className="text-rose-300">{loadError}</p>}
+        <button onClick={loadError ? retry : loadMore} disabled={loadingMore} className="rounded-xl bg-indigo-600 px-5 py-2 text-sm font-bold text-white disabled:opacity-50">
+          {loadingMore ? 'Loading…' : loadError ? 'Retry' : 'Load more'}
+        </button>
+      </div>}
     </div>
   );
 }

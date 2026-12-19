@@ -1,55 +1,112 @@
-import React, { useState, useContext, useEffect } from 'react';
-import { Download, Bookmark, Sparkles, Tag, Trash2 } from 'lucide-react';
+import React, { useState, useContext, useEffect, useRef } from 'react';
+import { Download, Bookmark, Sparkles, Tag, Trash2, Star } from 'lucide-react';
 import { AuthContext } from '../context/AuthContext';
 import API from '../services/api';
 import { getMediaUrl } from '../utils/urlHelper';
+import CommentsPanel from './CommentsPanel';
+import { useToast } from '../context/ToastContext';
 
-export default function NoteCard({ note, isBookmarked: initialBookmarked = false, onDownload, onUpdate, onDelete }) {
+export default function NoteCard({ note, isBookmarked: initialBookmarked = false, onDownload, onUpdate, onBookmarkChange, onDelete }) {
   const { user } = useContext(AuthContext);
+  const { notify } = useToast();
+  const [showComments, setShowComments] = useState(false);
   const [downloads, setDownloads] = useState(note.downloads || 0);
   const [bookmarked, setBookmarked] = useState(initialBookmarked);
+  const bookmarkPending = useRef(false);
+  const [savingBookmark, setSavingBookmark] = useState(false);
+  const [likes, setLikes] = useState(note.likedBy || []);
+  const [starring, setStarring] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [actionError, setActionError] = useState('');
+  const liked = likes.some((id) => (id?._id || id)?.toString() === user?._id?.toString());
 
   useEffect(() => {
     setBookmarked(initialBookmarked);
   }, [initialBookmarked]);
 
-  const handleDownload = async () => {
+  useEffect(() => setLikes(note.likedBy || []), [note.likedBy]);
+  useEffect(() => setDownloads(note.downloads || 0), [note.downloads]);
+
+  const handleStar = async () => {
+    if (!user || starring) return;
+    setStarring(true);
+    setActionError('');
     try {
-      setDownloads((prev) => prev + 1);
-      await API.put(`/notes/${note._id}/download`);
-      if (onDownload) onDownload(note._id);
-      const baseUrl = (API.defaults.baseURL || '').replace(/\/+$/, '');
-      const downloadUrl = baseUrl ? `${baseUrl}/notes/${note._id}/file` : getMediaUrl(note.fileUrl);
-      window.open(downloadUrl, '_blank', 'noopener,noreferrer');
+      const res = await API.put(`/notes/${note._id}/star`);
+      setLikes(res.data.likedBy || []);
+      notify('Star updated.');
+      if (onUpdate) onUpdate(res.data);
     } catch (err) {
-      console.error('Download error:', err);
+      setActionError(err.response?.data?.message || 'Could not update the star.');
+    } finally {
+      setStarring(false);
+    }
+  };
+
+  const handleDownload = async () => {
+    if (downloading) return;
+    setDownloading(true);
+    setActionError('');
+    try {
+      const res = await API.get(`/notes/${note._id}/file`, { responseType: 'blob' });
+      const url = URL.createObjectURL(res.data);
+      const link = document.createElement('a');
+      const ext = note.fileUrl?.split('?')[0].match(/\.([a-zA-Z0-9]+)$/)?.[1] ||
+        (note.fileType === 'doc' ? 'doc' : note.fileType === 'image' ? 'png' : 'pdf');
+      link.href = url;
+      link.download = `${note.title || 'note'}.${ext}`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      try {
+        const updated = await API.put(`/notes/${note._id}/download`);
+        setDownloads(updated.data.downloads);
+        if (onDownload) onDownload(note._id);
+      } catch (err) {
+        setActionError('File downloaded, but the download count could not be updated.');
+      }
+    } catch (err) {
+      setActionError('Could not download this note. Please try again.');
+    } finally {
+      setDownloading(false);
     }
   };
 
   const handleBookmark = async () => {
-    if (!user) return;
+    if (!user || bookmarkPending.current) return;
+    bookmarkPending.current = true;
+    setSavingBookmark(true);
+    setActionError('');
     try {
       if (bookmarked) {
         await API.delete(`/bookmarks/${note._id}`);
         setBookmarked(false);
+        onBookmarkChange?.(note._id, false);
       } else {
         await API.post('/bookmarks', { itemType: 'note', itemId: note._id });
         setBookmarked(true);
+        onBookmarkChange?.(note._id, true);
       }
       if (onUpdate) onUpdate();
+      notify(bookmarked ? 'Bookmark removed.' : 'Note bookmarked.');
     } catch (err) {
       if (err.response?.status === 400 && err.response?.data?.message?.includes('already bookmarked')) {
         setBookmarked(true);
+        onBookmarkChange?.(note._id, true);
         return;
       }
-      console.error('Bookmark error:', err);
+      setActionError(err.response?.data?.message || 'Could not update the bookmark.');
+    } finally {
+      bookmarkPending.current = false;
+      setSavingBookmark(false);
     }
   };
 
   const uploadedById = note.uploadedBy && typeof note.uploadedBy === 'object'
     ? note.uploadedBy._id
     : note.uploadedBy;
-  const isOwner = user && uploadedById?.toString() === user._id;
+  const isOwner = Boolean(user && uploadedById?.toString() === user._id?.toString());
 
   return (
     <div className="bg-slate-900/80 backdrop-blur-xl border border-slate-800/80 hover:border-indigo-500/40 rounded-3xl p-6 shadow-2xl transition-all duration-300 hover:-translate-y-1 hover:shadow-indigo-500/10 flex flex-col justify-between group">
@@ -88,6 +145,10 @@ export default function NoteCard({ note, isBookmarked: initialBookmarked = false
       <div className="pt-4 border-t border-slate-800/80 flex items-center justify-between mt-2">
         {/* Uploader Details */}
         <div className="flex items-center gap-2">
+          <button onClick={handleStar} disabled={starring} title={liked ? 'Remove star' : 'Star note'}
+            className={`flex items-center gap-1 px-2 py-1 rounded-xl text-xs ${liked ? 'text-amber-300' : 'text-slate-400'}`}>
+            <Star className={`w-4 h-4 ${liked ? 'fill-amber-400' : ''}`} /> {likes.length}
+          </button>
           {note.uploadedBy && typeof note.uploadedBy === 'object' ? (
             <div className="flex items-center gap-2">
               {note.uploadedBy.profilePic ? (
@@ -119,6 +180,7 @@ export default function NoteCard({ note, isBookmarked: initialBookmarked = false
 
           <button
             onClick={handleBookmark}
+            disabled={savingBookmark}
             className={`p-2 rounded-xl transition ${
               bookmarked ? 'text-indigo-400 bg-indigo-950 border border-indigo-800/60' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'
             }`}
@@ -127,15 +189,24 @@ export default function NoteCard({ note, isBookmarked: initialBookmarked = false
             <Bookmark className={`w-4 h-4 ${bookmarked ? 'fill-indigo-400' : ''}`} />
           </button>
 
+          <a href={`/api/notes/${note._id}/file`} target="_blank" rel="noopener noreferrer"
+            className="px-2 py-1 text-xs text-indigo-300 hover:underline" title="Read note">
+            Read
+          </a>
+
           <button
             onClick={handleDownload}
+            disabled={downloading}
             className="flex items-center gap-1.5 px-3.5 py-1.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-xs font-bold rounded-xl shadow-md shadow-indigo-600/30 transition transform hover:scale-105"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>{downloads} Downloads</span>
+            <span>{downloading ? 'Downloading...' : `${downloads} Downloads`}</span>
           </button>
         </div>
       </div>
+      {actionError && <p role="alert" className="mt-2 text-xs text-rose-300">{actionError}</p>}
+      <button onClick={() => setShowComments((open) => !open)} className="mt-3 text-left text-xs font-semibold text-indigo-300" aria-expanded={showComments}>{showComments ? 'Hide discussion' : 'View discussion'}</button>
+      {showComments && <CommentsPanel type="note" itemId={note._id} />}
     </div>
   );
 }

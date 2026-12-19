@@ -114,7 +114,7 @@ const verifyOtpAndRegister = async (req, res) => {
       return res.status(400).json({ message: 'Name, email, password, and 6-digit verification code are required' });
     }
 
-    if (typeof confirmPassword === 'string' && password !== confirmPassword) {
+    if (typeof confirmPassword !== 'string' || password !== confirmPassword) {
       return res.status(400).json({ message: 'Password and Confirm Password do not match' });
     }
 

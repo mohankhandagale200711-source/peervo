@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef, useContext } from 'react';
 import { SocketContext } from '../context/SocketContext';
+import { takeCallIceCandidates } from '../utils/callIceBuffer';
 import { AuthContext } from '../context/AuthContext';
 import { Video, VideoOff, Mic, MicOff, Monitor, PhoneOff, Sparkles, X, PhoneCall, AlertCircle } from 'lucide-react';
 
-export default function VideoCallModal({ activeChat, isOpen, onClose }) {
+export default function VideoCallModal({ activeChat, isOpen, onClose, incomingCall, onCallHandled }) {
   const { user } = useContext(AuthContext);
   const { socket } = useContext(SocketContext);
 
@@ -29,6 +30,46 @@ export default function VideoCallModal({ activeChat, isOpen, onClose }) {
   const pendingCandidatesRef = useRef([]);
   const callChatIdRef = useRef(null);
   const remoteUserIdRef = useRef(null);
+  const screenStreamRef = useRef(null);
+  const socketRef = useRef(socket);
+  const mountedRef = useRef(false);
+  const mediaRequestRef = useRef(0);
+  socketRef.current = socket;
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      queueMicrotask(() => {
+        if (mountedRef.current) return;
+        if (remoteUserIdRef.current && callChatIdRef.current) {
+          socketRef.current?.emit('end_call', { to: remoteUserIdRef.current, chatId: callChatIdRef.current });
+        }
+        peerConnectionRef.current?.close();
+        streamRef.current?.getTracks().forEach((track) => track.stop());
+        screenStreamRef.current?.getTracks().forEach((track) => track.stop());
+      });
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!incomingCall) return;
+    for (const candidate of takeCallIceCandidates('video')) {
+      if (!pendingCandidatesRef.current.some((item) => JSON.stringify(item) === JSON.stringify(candidate))) {
+        pendingCandidatesRef.current.push(candidate);
+      }
+    }
+    setCallEnded(false);
+    setCallError('');
+    setReceivingCall(true);
+    setCaller(incomingCall.from);
+    setCallerName(incomingCall.name);
+    setCallerSignal(incomingCall.signal);
+    callChatIdRef.current = incomingCall.chatId;
+    remoteUserIdRef.current = incomingCall.from;
+    window.dispatchEvent(new Event('peervo_call_handled'));
+    onCallHandled?.();
+  }, [incomingCall]);
 
   const otherUser = activeChat?.isGroup
     ? null
@@ -119,6 +160,7 @@ export default function VideoCallModal({ activeChat, isOpen, onClose }) {
   };
 
   const cleanupCall = (notifyRemote = true) => {
+    mediaRequestRef.current += 1;
     setCallEnded(true);
     if (notifyRemote && socket && remoteUserIdRef.current && callChatIdRef.current) {
       socket.emit('end_call', { to: remoteUserIdRef.current, chatId: callChatIdRef.current });
@@ -130,6 +172,10 @@ export default function VideoCallModal({ activeChat, isOpen, onClose }) {
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
+    }
+    if (screenStreamRef.current) {
+      screenStreamRef.current.getTracks().forEach((track) => track.stop());
+      screenStreamRef.current = null;
     }
     remoteStreamRef.current = null;
     if (userVideoRef.current) {
@@ -156,17 +202,6 @@ export default function VideoCallModal({ activeChat, isOpen, onClose }) {
 
   useEffect(() => {
     if (!socket) return;
-
-    const handleIncomingCall = (data) => {
-      setCallEnded(false);
-      setCallError('');
-      setReceivingCall(true);
-      setCaller(data.from);
-      setCallerName(data.name);
-      setCallerSignal(data.signal);
-      callChatIdRef.current = data.chatId;
-      remoteUserIdRef.current = data.from;
-    };
 
     const handleCallAccepted = async (signal) => {
       setCallAccepted(true);
@@ -199,13 +234,11 @@ export default function VideoCallModal({ activeChat, isOpen, onClose }) {
       cleanupCall(false);
     };
 
-    socket.on('call_incoming', handleIncomingCall);
     socket.on('call_accepted', handleCallAccepted);
     socket.on('ice_candidate', handleIceCandidate);
     socket.on('call_ended', handleCallEnded);
 
     return () => {
-      socket.off('call_incoming', handleIncomingCall);
       socket.off('call_accepted', handleCallAccepted);
       socket.off('ice_candidate', handleIceCandidate);
       socket.off('call_ended', handleCallEnded);
@@ -214,12 +247,17 @@ export default function VideoCallModal({ activeChat, isOpen, onClose }) {
 
   // Start Local Media Stream (Camera & Mic, with audio-only fallback if no webcam is free)
   const startLocalStream = async () => {
+    const request = ++mediaRequestRef.current;
     if (!navigator.mediaDevices?.getUserMedia) {
       setCallError('Camera and microphone access requires HTTPS or localhost.');
       return null;
     }
     try {
       const currentStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      if (!mountedRef.current || request !== mediaRequestRef.current) {
+        currentStream.getTracks().forEach((track) => track.stop());
+        return null;
+      }
       streamRef.current = currentStream;
       setStream(currentStream);
       if (myVideoRef.current) {
@@ -230,6 +268,10 @@ export default function VideoCallModal({ activeChat, isOpen, onClose }) {
       if (err.name === 'NotFoundError' || err.name === 'NotReadableError' || err.name === 'OverconstrainedError') {
         try {
           const audioOnlyStream = await navigator.mediaDevices.getUserMedia({ video: false, audio: true });
+          if (!mountedRef.current || request !== mediaRequestRef.current) {
+            audioOnlyStream.getTracks().forEach((track) => track.stop());
+            return null;
+          }
           streamRef.current = audioOnlyStream;
           setStream(audioOnlyStream);
           setIsVideoOff(true);
@@ -343,13 +385,19 @@ export default function VideoCallModal({ activeChat, isOpen, onClose }) {
   // Toggle Screen Sharing
   const toggleScreenShare = async () => {
     if (!isScreenSharing) {
+      const request = mediaRequestRef.current;
       try {
         const screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+        if (!mountedRef.current || request !== mediaRequestRef.current) {
+          screenStream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        screenStreamRef.current = screenStream;
         const videoTrack = screenStream.getVideoTracks()[0];
 
         if (peerConnectionRef.current) {
           const sender = peerConnectionRef.current.getSenders().find((s) => s.track?.kind === 'video');
-          if (sender) sender.replaceTrack(videoTrack);
+          if (sender) await sender.replaceTrack(videoTrack);
         }
 
         if (myVideoRef.current) myVideoRef.current.srcObject = screenStream;
@@ -368,6 +416,12 @@ export default function VideoCallModal({ activeChat, isOpen, onClose }) {
   };
 
   const stopScreenShare = () => {
+    const screenTrack = screenStreamRef.current?.getVideoTracks()[0];
+    if (screenTrack) screenTrack.onended = null;
+    if (screenStreamRef.current) {
+      screenStreamRef.current.getTracks().forEach((track) => track.stop());
+      screenStreamRef.current = null;
+    }
     if (streamRef.current && peerConnectionRef.current) {
       const videoTrack = streamRef.current.getVideoTracks()[0];
       const sender = peerConnectionRef.current.getSenders().find((s) => s.track?.kind === 'video');

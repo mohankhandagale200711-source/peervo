@@ -1,55 +1,85 @@
-import React, { useState, useContext, useEffect } from 'react';
+import React, { useState, useContext, useEffect, useRef } from 'react';
 import { Star, Bookmark, ExternalLink, Github, Code2, Trash2, Sparkles } from 'lucide-react';
 import { AuthContext } from '../context/AuthContext';
 import API from '../services/api';
 import { Link } from 'react-router-dom';
 import { getMediaUrl } from '../utils/urlHelper';
+import CommentsPanel from './CommentsPanel';
+import { useToast } from '../context/ToastContext';
 
-export default function ProjectCard({ project, onUpdate, isBookmarked: initialBookmarked = false, onDelete }) {
+export default function ProjectCard({ project, onUpdate, onBookmarkChange, isBookmarked: initialBookmarked = false, onDelete }) {
   const { user } = useContext(AuthContext);
+  const { notify } = useToast();
+  const [showComments, setShowComments] = useState(false);
   const [liked, setLiked] = useState(
-    project.likedBy ? project.likedBy.some(id => (typeof id === 'string' ? id : id._id || id) === user?._id) : false
+    project.likedBy
+      ? project.likedBy.some((id) => (id?._id || id)?.toString() === user?._id?.toString())
+      : false
   );
   const [starCount, setStarCount] = useState(project.likedBy ? project.likedBy.length : 0);
   const [bookmarked, setBookmarked] = useState(initialBookmarked);
+  const bookmarkPending = useRef(false);
+  const [savingBookmark, setSavingBookmark] = useState(false);
+  const [starring, setStarring] = useState(false);
+  const [actionError, setActionError] = useState('');
 
   useEffect(() => {
     setBookmarked(initialBookmarked);
   }, [initialBookmarked]);
 
   const handleStar = async () => {
-    if (!user) return;
+    if (!user || starring) return;
+    setStarring(true);
+    setActionError('');
     try {
-      setLiked(!liked);
-      setStarCount((prev) => (liked ? prev - 1 : prev + 1));
       const res = await API.put(`/projects/${project._id}/star`);
+      const likes = res.data.likedBy || [];
+      setLiked(likes.some((id) => (id?._id || id)?.toString() === user._id?.toString()));
+      setStarCount(likes.length);
+      notify('Star updated.');
       if (onUpdate) onUpdate(res.data);
     } catch (err) {
-      console.error('Failed to star project:', err);
+      setActionError(err.response?.data?.message || 'Could not update the star.');
+    } finally {
+      setStarring(false);
     }
   };
 
   const handleBookmark = async () => {
-    if (!user) return;
+    if (!user || bookmarkPending.current) return;
+    bookmarkPending.current = true;
+    setSavingBookmark(true);
+    setActionError('');
     try {
       if (bookmarked) {
         await API.delete(`/bookmarks/${project._id}`);
         setBookmarked(false);
+        onBookmarkChange?.(project._id, false);
       } else {
         await API.post('/bookmarks', { itemType: 'project', itemId: project._id });
         setBookmarked(true);
+        onBookmarkChange?.(project._id, true);
       }
       if (onUpdate) onUpdate();
+      notify(bookmarked ? 'Bookmark removed.' : 'Project bookmarked.');
     } catch (err) {
       if (err.response?.status === 400 && err.response?.data?.message?.includes('already bookmarked')) {
         setBookmarked(true);
+        onBookmarkChange?.(project._id, true);
         return;
       }
-      console.error('Bookmark action failed:', err);
+      setActionError(err.response?.data?.message || 'Could not update the bookmark.');
+    } finally {
+      bookmarkPending.current = false;
+      setSavingBookmark(false);
     }
   };
 
-  const isOwner = user && project.owner && (project.owner._id || project.owner) === user._id;
+  const isOwner = Boolean(
+    user &&
+    project.owner &&
+    (project.owner._id || project.owner)?.toString() === user._id?.toString()
+  );
 
   return (
     <div className="bg-slate-900/80 backdrop-blur-xl border border-slate-800/80 hover:border-indigo-500/40 rounded-3xl overflow-hidden shadow-2xl transition-all duration-300 hover:-translate-y-1 hover:shadow-indigo-500/10 flex flex-col group">
@@ -159,6 +189,7 @@ export default function ProjectCard({ project, onUpdate, isBookmarked: initialBo
 
             <button
               onClick={handleBookmark}
+              disabled={savingBookmark}
               className={`p-2 rounded-xl transition ${
                 bookmarked ? 'text-indigo-400 bg-indigo-950 border border-indigo-800/60' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'
               }`}
@@ -169,6 +200,7 @@ export default function ProjectCard({ project, onUpdate, isBookmarked: initialBo
 
             <button
               onClick={handleStar}
+              disabled={starring}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition shadow-sm ${
                 liked
                   ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30 shadow-amber-500/10'
@@ -180,6 +212,9 @@ export default function ProjectCard({ project, onUpdate, isBookmarked: initialBo
             </button>
           </div>
         </div>
+        {actionError && <p role="alert" className="mt-2 text-xs text-rose-300">{actionError}</p>}
+        <button onClick={() => setShowComments((open) => !open)} className="mt-3 text-xs font-semibold text-indigo-300" aria-expanded={showComments}>{showComments ? 'Hide discussion' : 'View discussion'}</button>
+        {showComments && <CommentsPanel type="project" itemId={project._id} />}
       </div>
     </div>
   );

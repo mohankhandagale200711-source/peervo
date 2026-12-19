@@ -3,11 +3,39 @@ import { SocketContext } from '../context/SocketContext';
 import { AuthContext } from '../context/AuthContext';
 import { Palette, Download, Trash2, X, Sparkles, Circle, Square, Minus, Edit3, Eraser } from 'lucide-react';
 
+const drawStroke = (ctx, data) => {
+  const canvasWidth = ctx.canvas.width;
+  const canvasHeight = ctx.canvas.height;
+  const scaleX = data.normalized === false ? 1 : canvasWidth;
+  const scaleY = data.normalized === false ? 1 : canvasHeight;
+  const x0 = data.x0 * scaleX;
+  const y0 = data.y0 * scaleY;
+  ctx.save();
+  ctx.strokeStyle = data.tool === 'eraser' ? '#090d16' : data.color;
+  ctx.lineWidth = data.lineWidth;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  if (data.tool === 'rectangle') {
+    ctx.strokeRect(x0, y0, data.width * scaleX, data.height * scaleY);
+  } else {
+    ctx.beginPath();
+    if (data.tool === 'circle') {
+      ctx.arc(x0, y0, data.radius * Math.min(scaleX, scaleY), 0, 2 * Math.PI);
+    } else {
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(data.x1 * scaleX, data.y1 * scaleY);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+};
+
 export default function WhiteboardModal({ activeChat, isOpen, onClose }) {
   const { user } = useContext(AuthContext);
   const { socket } = useContext(SocketContext);
 
   const canvasRef = useRef(null);
+  const strokesRef = useRef([]);
   const isDrawing = useRef(false);
   const startPos = useRef({ x: 0, y: 0 });
 
@@ -19,18 +47,24 @@ export default function WhiteboardModal({ activeChat, isOpen, onClose }) {
 
   useEffect(() => {
     if (!isOpen || !canvasRef.current) return;
-
     const canvas = canvasRef.current;
-    const ctx = canvas.getContext('2d');
+    const resizeCanvas = () => {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const newWidth = Math.max(1, Math.round(rect.width));
+      const newHeight = Math.max(1, Math.round(rect.height));
+      if (canvas.width === newWidth && canvas.height === newHeight) return;
+      canvas.width = newWidth;
+      canvas.height = newHeight;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      strokesRef.current.forEach((stroke) => drawStroke(ctx, stroke));
+    };
 
-    // Resize canvas to fit container
-    const rect = canvas.parentElement.getBoundingClientRect();
-    canvas.width = rect.width;
-    canvas.height = rect.height;
-
-    // Fill dark background
-    ctx.fillStyle = '#090d16';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    resizeCanvas();
+    const observer = new ResizeObserver(resizeCanvas);
+    observer.observe(canvas.parentElement);
+    return () => observer.disconnect();
   }, [isOpen]);
 
   useEffect(() => {
@@ -38,42 +72,16 @@ export default function WhiteboardModal({ activeChat, isOpen, onClose }) {
 
     // Listen for live drawing strokes from other students in the room
     const handleRemoteDraw = (data) => {
+      if (data.chatId?.toString() !== activeChat._id?.toString()) return;
+      strokesRef.current.push(data);
       const canvas = canvasRef.current;
       if (!canvas) return;
-      const ctx = canvas.getContext('2d');
-
-      ctx.save();
-      ctx.strokeStyle = data.color;
-      ctx.lineWidth = data.lineWidth;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-
-      if (data.tool === 'eraser') {
-        ctx.strokeStyle = '#090d16';
-      }
-
-      if (data.tool === 'brush' || data.tool === 'eraser') {
-        ctx.beginPath();
-        ctx.moveTo(data.x0, data.y0);
-        ctx.lineTo(data.x1, data.y1);
-        ctx.stroke();
-      } else if (data.tool === 'rectangle') {
-        ctx.strokeRect(data.x0, data.y0, data.width, data.height);
-      } else if (data.tool === 'circle') {
-        ctx.beginPath();
-        ctx.arc(data.x0, data.y0, data.radius, 0, 2 * Math.PI);
-        ctx.stroke();
-      } else if (data.tool === 'line') {
-        ctx.beginPath();
-        ctx.moveTo(data.x0, data.y0);
-        ctx.lineTo(data.x1, data.y1);
-        ctx.stroke();
-      }
-
-      ctx.restore();
+      drawStroke(canvas.getContext('2d'), data);
     };
 
-    const handleRemoteClear = () => {
+    const handleRemoteClear = (data) => {
+      if (data.chatId?.toString() !== activeChat._id?.toString()) return;
+      strokesRef.current = [];
       const canvas = canvasRef.current;
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
@@ -85,8 +93,8 @@ export default function WhiteboardModal({ activeChat, isOpen, onClose }) {
     socket.on('whiteboard_clear', handleRemoteClear);
 
     return () => {
-      socket.off('whiteboard_draw');
-      socket.off('whiteboard_clear');
+      socket.off('whiteboard_draw', handleRemoteDraw);
+      socket.off('whiteboard_clear', handleRemoteClear);
     };
   }, [socket, activeChat]);
 
@@ -94,8 +102,8 @@ export default function WhiteboardModal({ activeChat, isOpen, onClose }) {
     const canvas = canvasRef.current;
     const rect = canvas.getBoundingClientRect();
     return {
-      x: e.clientX - rect.left,
-      y: e.clientY - rect.top,
+      x: (e.clientX - rect.left) / rect.width,
+      y: (e.clientY - rect.top) / rect.height,
     };
   };
 
@@ -112,29 +120,21 @@ export default function WhiteboardModal({ activeChat, isOpen, onClose }) {
     const coords = getCanvasCoords(e);
 
     if (tool === 'brush' || tool === 'eraser') {
-      ctx.save();
-      ctx.strokeStyle = tool === 'eraser' ? '#090d16' : color;
-      ctx.lineWidth = lineWidth;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-
-      ctx.beginPath();
-      ctx.moveTo(startPos.current.x, startPos.current.y);
-      ctx.lineTo(coords.x, coords.y);
-      ctx.stroke();
-      ctx.restore();
+      const drawPayload = {
+        tool,
+        x0: startPos.current.x,
+        y0: startPos.current.y,
+        x1: coords.x,
+        y1: coords.y,
+        color,
+        lineWidth,
+        normalized: true,
+      };
+      drawStroke(ctx, drawPayload);
+      strokesRef.current.push(drawPayload);
 
       if (socket && activeChat) {
-        socket.emit('whiteboard_draw', {
-          chatId: activeChat._id,
-          tool,
-          x0: startPos.current.x,
-          y0: startPos.current.y,
-          x1: coords.x,
-          y1: coords.y,
-          color,
-          lineWidth,
-        });
+        socket.emit('whiteboard_draw', { chatId: activeChat._id, ...drawPayload });
       }
 
       startPos.current = coords;
@@ -150,31 +150,18 @@ export default function WhiteboardModal({ activeChat, isOpen, onClose }) {
       const ctx = canvas.getContext('2d');
       const coords = getCanvasCoords(e);
 
-      ctx.save();
-      ctx.strokeStyle = color;
-      ctx.lineWidth = lineWidth;
-      ctx.lineCap = 'round';
-
-      let drawPayload = { chatId: activeChat._id, tool, color, lineWidth };
+      let drawPayload = { chatId: activeChat._id, tool, color, lineWidth, normalized: true };
 
       if (tool === 'rectangle') {
         const width = coords.x - startPos.current.x;
         const height = coords.y - startPos.current.y;
-        ctx.strokeRect(startPos.current.x, startPos.current.y, width, height);
         drawPayload = { ...drawPayload, x0: startPos.current.x, y0: startPos.current.y, width, height };
       } else if (tool === 'circle') {
         const radius = Math.sqrt(
           Math.pow(coords.x - startPos.current.x, 2) + Math.pow(coords.y - startPos.current.y, 2)
         );
-        ctx.beginPath();
-        ctx.arc(startPos.current.x, startPos.current.y, radius, 0, 2 * Math.PI);
-        ctx.stroke();
         drawPayload = { ...drawPayload, x0: startPos.current.x, y0: startPos.current.y, radius };
       } else if (tool === 'line') {
-        ctx.beginPath();
-        ctx.moveTo(startPos.current.x, startPos.current.y);
-        ctx.lineTo(coords.x, coords.y);
-        ctx.stroke();
         drawPayload = {
           ...drawPayload,
           x0: startPos.current.x,
@@ -183,8 +170,9 @@ export default function WhiteboardModal({ activeChat, isOpen, onClose }) {
           y1: coords.y,
         };
       }
+      drawStroke(ctx, drawPayload);
 
-      ctx.restore();
+      strokesRef.current.push(drawPayload);
 
       if (socket && activeChat) {
         socket.emit('whiteboard_draw', drawPayload);
@@ -193,6 +181,7 @@ export default function WhiteboardModal({ activeChat, isOpen, onClose }) {
   };
 
   const clearCanvas = () => {
+    strokesRef.current = [];
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -348,14 +337,16 @@ export default function WhiteboardModal({ activeChat, isOpen, onClose }) {
         </div>
 
         {/* Live Canvas Area */}
-        <div className="flex-1 min-h-[200px] bg-slate-950 rounded-2xl overflow-hidden border border-slate-800 relative cursor-crosshair shadow-inner">
+        <div className="flex-1 min-h-[200px] bg-slate-950 rounded-2xl overflow-auto border border-slate-800 relative cursor-crosshair shadow-inner">
           <canvas
             ref={canvasRef}
+            width={1000}
+            height={600}
             onPointerDown={startDrawing}
             onPointerMove={draw}
             onPointerUp={stopDrawing}
             onPointerLeave={stopDrawing}
-            className="w-full h-full touch-none"
+            className="block w-full h-auto touch-none"
           />
         </div>
       </div>

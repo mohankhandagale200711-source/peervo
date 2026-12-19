@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import API from '../services/api';
 import { getMediaUrl } from '../utils/urlHelper';
 import { AuthContext } from '../context/AuthContext';
+import { SocketContext } from '../context/SocketContext';
+import { useCampusStats } from '../hooks/useCampusStats';
 import {
   Sparkles,
   FolderGit2,
@@ -38,7 +40,9 @@ import {
 
 export default function Dashboard() {
   const { user } = useContext(AuthContext);
+  const { onlineUsers } = useContext(SocketContext);
   const navigate = useNavigate();
+  const stats = useCampusStats();
 
   const [projects, setProjects] = useState([]);
   const [notes, setNotes] = useState([]);
@@ -50,19 +54,16 @@ export default function Dashboard() {
     const fetchDashboardData = async () => {
       try {
         setLoading(true);
-        const [projRes, noteRes, studRes] = await Promise.allSettled([
+        const [projRes, studRes] = await Promise.allSettled([
           API.get('/projects?sort=trending'),
-          API.get('/notes/search?sort=trending'),
           API.get('/users/search'),
         ]);
 
         if (projRes.status === 'fulfilled') setProjects(projRes.value.data.slice(0, 6));
-        if (noteRes.status === 'fulfilled') setNotes(noteRes.value.data.slice(0, 6));
         if (studRes.status === 'fulfilled') {
           setStudents(
             studRes.value.data
-              .filter((s) => s._id !== user?._id && s.email !== 'ai@peervo.bot')
-              .slice(0, 5)
+              .filter((s) => s._id?.toString() !== user?._id?.toString() && s.email !== 'ai@peervo.bot')
           );
         }
       } catch (err) {
@@ -75,7 +76,24 @@ export default function Dashboard() {
     fetchDashboardData();
   }, [user?._id]);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    API.get('/notes/search', {
+      params: { sort: 'trending', q: selectedNoteCategory === 'All' ? undefined : selectedNoteCategory },
+      signal: controller.signal,
+    }).then((res) => {
+      if (!controller.signal.aborted) setNotes(res.data);
+    }).catch((err) => {
+      if (!controller.signal.aborted) {
+        console.error('Error loading dashboard notes:', err);
+        setNotes([]);
+      }
+    });
+    return () => controller.abort();
+  }, [selectedNoteCategory]);
+
   const categories = ['All', 'Computer Science', 'Data Structures', 'AI / ML', 'Systems', 'Mathematics'];
+  const activeStudents = students.filter((student) => onlineUsers.includes(student._id)).slice(0, 5);
 
   const filteredNotes = selectedNoteCategory === 'All'
     ? notes
@@ -159,7 +177,7 @@ export default function Dashboard() {
                         By {proj.owner?.name || 'Peer Scholar'}
                       </span>
                       <Link
-                        to="/explore"
+                        to={`/explore?project=${proj._id}`}
                         className="text-xs font-semibold text-cyan-400 flex items-center gap-1 group-hover/proj:translate-x-0.5 transition"
                       >
                         Inspect <ArrowUpRight className="w-3.5 h-3.5" />
@@ -174,7 +192,7 @@ export default function Dashboard() {
               <div className="flex items-center gap-5 text-xs text-slate-400 font-mono">
                 <span className="flex items-center gap-1.5 text-slate-300">
                   <Activity className="w-4 h-4 text-cyan-400" />
-                  <strong>99.8%</strong> Peer Review Rate
+                  <strong>{stats?.notes ?? '—'}</strong> Shared Notes
                 </span>
                 <span className="flex items-center gap-1.5 text-slate-300">
                   <Terminal className="w-4 h-4 text-purple-400" />
@@ -185,7 +203,7 @@ export default function Dashboard() {
                 to="/explore"
                 className="text-xs font-bold text-slate-200 hover:text-white flex items-center gap-1 group"
               >
-                Browse All 50+ Verified Portfolios
+                Browse {stats?.projects ?? 'all'} Projects
                 <ChevronRight className="w-4 h-4 text-cyan-400 group-hover:translate-x-1 transition" />
               </Link>
             </div>
@@ -319,7 +337,7 @@ export default function Dashboard() {
                           {note.likedBy?.length || 0}
                         </span>
                         <Link
-                          to="/notes"
+                          to={`/notes?note=${note._id}`}
                           className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-cyan-500 hover:text-slate-950 text-slate-300 text-[11px] font-semibold transition"
                         >
                           Read
@@ -356,12 +374,12 @@ export default function Dashboard() {
 
               {/* Peer Cards */}
               <div className="space-y-2.5">
-                {students.length === 0 ? (
+                {activeStudents.length === 0 ? (
                   <div className="p-8 text-center text-xs text-slate-500">
                     No active students online right now.
                   </div>
                 ) : (
-                  students.map((stud) => (
+                  activeStudents.map((stud) => (
                     <div
                       key={stud._id}
                       className="p-3 rounded-2xl bg-slate-950/50 border border-white/[0.06] hover:border-purple-500/30 transition flex items-center justify-between gap-3 group/peer"

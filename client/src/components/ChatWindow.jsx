@@ -2,8 +2,8 @@ import React, { useState, useEffect, useRef, useContext } from 'react';
 import { SocketContext } from '../context/SocketContext';
 import { AuthContext } from '../context/AuthContext';
 import MessageBubble from './MessageBubble';
-import VideoCallModal from './VideoCallModal';
-import AudioCallModal from './AudioCallModal';
+import { CallContext } from '../context/CallContext';
+import { useToast } from '../context/ToastContext';
 import CodePlaygroundModal from './CodePlaygroundModal';
 import WhiteboardModal from './WhiteboardModal';
 import API from '../services/api';
@@ -12,10 +12,13 @@ import { getMediaUrl } from '../utils/urlHelper';
 
 export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearPrefill }) {
   const { user } = useContext(AuthContext);
+  const { startCall } = useContext(CallContext);
+  const { notify } = useToast();
   const { socket, onlineUsers } = useContext(SocketContext);
 
   const [messages, setMessages] = useState([]);
   const [newMessage, setNewMessage] = useState('');
+  const [sendError, setSendError] = useState('');
 
   useEffect(() => {
     if (prefillPrompt) {
@@ -24,8 +27,6 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
     }
   }, [prefillPrompt]);
   const [isTyping, setIsTyping] = useState(false);
-  const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
-  const [isAudioModalOpen, setIsAudioModalOpen] = useState(false);
   const [isCodeModalOpen, setIsCodeModalOpen] = useState(false);
   const [isWhiteboardModalOpen, setIsWhiteboardModalOpen] = useState(false);
 
@@ -46,10 +47,15 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
   useEffect(() => {
     if (!activeChat) return;
 
+    let cancelled = false;
     const fetchMessages = async () => {
       try {
         const res = await API.get(`/chat/messages/${activeChat._id}`);
-        setMessages(res.data);
+        if (cancelled) return;
+        setMessages((current) => {
+          const ids = new Set(res.data.map((message) => message._id?.toString()));
+          return [...res.data, ...current.filter((message) => !ids.has(message._id?.toString()))];
+        });
 
         if (socket) {
           socket.emit('join_chat', activeChat._id);
@@ -62,13 +68,15 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
 
     fetchMessages();
 
-    if (!socket) return;
+    if (!socket) return () => { cancelled = true; };
     const handleReconnect = () => {
       socket.emit('join_chat', activeChat._id);
     };
     socket.on('connect', handleReconnect);
     return () => {
+      cancelled = true;
       socket.off('connect', handleReconnect);
+      if (socket.connected) socket.emit('leave_chat', activeChat._id);
     };
   }, [activeChat, socket, user]);
 
@@ -108,14 +116,24 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
       if (room === activeChat?._id) setIsTyping(false);
     };
 
-    const handleReadUpdate = ({ chatId, userId: readerId }) => {
+    const handleUpdated = ({ chatId, message }) => {
       if (chatId?.toString() === activeChat?._id?.toString()) {
+        setMessages((items) => items.map((item) => item._id?.toString() === message._id?.toString() ? message : item));
+      }
+    };
+    const handleDeleted = ({ chatId, id }) => {
+      if (chatId?.toString() === activeChat?._id?.toString()) {
+        setMessages((items) => items.filter((item) => item._id?.toString() !== id?.toString()));
+      }
+    };
+
+    const handleReadUpdate = ({ chatId, readMessageIds = [] }) => {
+      if (chatId?.toString() === activeChat?._id?.toString()) {
+        const completed = new Set(readMessageIds.map((id) => id.toString()));
         setMessages((prev) =>
-          prev.map((m) => {
-            const sender = (m.senderId?._id || m.senderId)?.toString();
-            if (readerId && sender === readerId.toString()) return m;
-            return { ...m, status: 'read' };
-          })
+          prev.map((m) => completed.has(m._id?.toString())
+            ? { ...m, status: 'read', readBy: activeChat.participants.map((participant) => participant._id || participant) }
+            : m)
         );
       }
     };
@@ -125,6 +143,8 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
     socket.on('typing', handleTyping);
     socket.on('stop_typing', handleStopTyping);
     socket.on('message_read_update', handleReadUpdate);
+    socket.on('message_updated', handleUpdated);
+    socket.on('message_deleted', handleDeleted);
 
     return () => {
       socket.off('receive_message', handleReceiveMessage);
@@ -132,6 +152,8 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
       socket.off('typing', handleTyping);
       socket.off('stop_typing', handleStopTyping);
       socket.off('message_read_update', handleReadUpdate);
+      socket.off('message_updated', handleUpdated);
+      socket.off('message_deleted', handleDeleted);
     };
   }, [socket, activeChat, user]);
 
@@ -148,14 +170,15 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
     if (!trimmedText || !activeChat) return;
 
     setNewMessage('');
-
+    setSendError('');
     if (socket?.connected) {
-      socket.emit('send_message', {
-        chatId: activeChat._id,
-        senderId: user._id,
-        text: trimmedText,
-      });
       socket.emit('stop_typing', activeChat._id);
+      socket.timeout(12000).emit('send_message', { chatId: activeChat._id, text: trimmedText }, (error, result) => {
+        if (error || !result?.ok) {
+          setNewMessage((current) => current || trimmedText);
+          setSendError(error ? 'Delivery could not be confirmed. Check the conversation before retrying.' : result?.message || 'Could not send the message.');
+        }
+      });
       return;
     }
 
@@ -180,7 +203,8 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
       });
     } catch (err) {
       console.error('Failed to send message:', err);
-      setNewMessage(trimmedText);
+      setNewMessage((current) => current || trimmedText);
+      setSendError('Could not confirm delivery. Check the conversation before retrying.');
     } finally {
       if (isAiChat) setIsTyping(false);
     }
@@ -195,6 +219,22 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
     typingTimeoutRef.current = setTimeout(() => {
       socket.emit('stop_typing', activeChat._id);
     }, 2500);
+  };
+
+  const editMessage = async (id, text) => {
+    try {
+      const { data } = await API.put(`/chat/messages/${id}`, { text });
+      setMessages((items) => items.map((item) => item._id === id ? data.message : item));
+      notify('Message updated.');
+      return true;
+    } catch (err) { notify(err.response?.data?.message || 'Could not edit message.', 'error'); return false; }
+  };
+  const deleteMessage = async (id) => {
+    try {
+      await API.delete(`/chat/messages/${id}`);
+      setMessages((items) => items.filter((item) => item._id !== id));
+      notify('Message deleted.');
+    } catch (err) { notify(err.response?.data?.message || 'Could not delete message.', 'error'); }
   };
 
   if (!activeChat) {
@@ -275,7 +315,7 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
           </button>
 
           <button
-            onClick={() => setIsAudioModalOpen(true)}
+            onClick={() => startCall('audio', activeChat)}
             disabled={activeChat.isGroup || !otherUser}
             className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white shadow-md shadow-emerald-600/30 transition"
             title={activeChat.isGroup ? 'Audio call is available in 1-on-1 chats' : 'Start WebRTC Live Audio Voice Call'}
@@ -284,7 +324,7 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
           </button>
 
           <button
-            onClick={() => setIsVideoModalOpen(true)}
+            onClick={() => startCall('video', activeChat)}
             disabled={activeChat.isGroup || !otherUser}
             className="p-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white shadow-md shadow-indigo-600/30 transition"
             title={activeChat.isGroup ? 'Video call is available in 1-on-1 chats' : 'Start WebRTC Live Video Call & Screen Share'}
@@ -299,8 +339,14 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
         {messages.map((msg, index) => (
           <MessageBubble
             key={msg._id || index}
-            message={msg}
-            isOwn={(msg.senderId?._id || msg.senderId) === user?._id}
+            onEdit={editMessage}
+            onDelete={deleteMessage}
+            message={activeChat.isGroup && msg.status === 'read' &&
+              !activeChat.participants.every((participant) =>
+                (msg.senderId?._id || msg.senderId)?.toString() === (participant._id || participant)?.toString() ||
+                msg.readBy?.some((id) => (id?._id || id)?.toString() === (participant._id || participant)?.toString()))
+              ? { ...msg, status: 'delivered' } : msg}
+            isOwn={(msg.senderId?._id || msg.senderId)?.toString() === user?._id?.toString()}
           />
         ))}
 
@@ -317,6 +363,7 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
       </div>
 
       {/* Message Input Form */}
+      {sendError && <p role="alert" className="px-3 py-2 text-sm text-rose-300">{sendError}</p>}
       <form onSubmit={handleSend} className="p-3 bg-slate-900 border-t border-slate-800 flex items-center gap-2">
         <input
           type="text"
@@ -339,20 +386,6 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
         activeChat={activeChat}
         isOpen={isWhiteboardModalOpen}
         onClose={() => setIsWhiteboardModalOpen(false)}
-      />
-
-      {/* WebRTC Live Audio Call Modal */}
-      <AudioCallModal
-        activeChat={activeChat}
-        isOpen={isAudioModalOpen}
-        onClose={() => setIsAudioModalOpen(false)}
-      />
-
-      {/* WebRTC Live Video Call Modal */}
-      <VideoCallModal
-        activeChat={activeChat}
-        isOpen={isVideoModalOpen}
-        onClose={() => setIsVideoModalOpen(false)}
       />
 
       {/* Collaborative Live Code Playground Modal */}

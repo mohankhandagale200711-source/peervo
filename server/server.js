@@ -106,6 +106,8 @@ app.use('/api/notes', noteRoutes);
 app.use('/api/bookmarks', bookmarkRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/chat', chatRoutes);
+app.use('/api/comments', require('./routes/commentRoutes'));
+app.get('/api/stats', require('./controllers/statsController').getStats);
 app.use('/api/admin', adminRoutes);
 
 app.get('/api/health', (req, res) => {

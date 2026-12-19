@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const { markChatMessagesRead } = require('../utils/markChatMessagesRead');
 const Message = require('../models/Message');
 const Chat = require('../models/Chat');
 const User = require('../models/User');
@@ -80,6 +81,10 @@ const socketHandler = (io) => {
       }
     });
 
+    socket.on('leave_chat', (chatId) => {
+      if (chatId) socket.leave(chatId.toString());
+    });
+
     socket.on('typing', async (chatId) => {
       if (await getChatForUser(chatId)) socket.to(chatId.toString()).emit('typing', chatId.toString());
     });
@@ -99,13 +104,13 @@ const socketHandler = (io) => {
     socket.on('code_change', async (payload = {}) => {
       const { chatId, code, language } = payload || {};
       if (await getChatForUser(chatId)) {
-        socket.to(chatId.toString()).emit('code_sync', { code, language, senderId: userId });
+        socket.to(chatId.toString()).emit('code_sync', { chatId, code, language, senderId: userId });
       }
     });
     socket.on('code_run', async (payload = {}) => {
       const { chatId, output, code, language } = payload || {};
       if (await getChatForUser(chatId)) {
-        socket.to(chatId.toString()).emit('code_run_sync', { output, code, language, senderId: userId });
+        socket.to(chatId.toString()).emit('code_run_sync', { chatId, output, code, language, senderId: userId });
       }
     });
     socket.on('whiteboard_draw', async (payload = {}) => {
@@ -121,12 +126,20 @@ const socketHandler = (io) => {
       }
     });
 
-    socket.on('send_message', async (payload = {}) => {
+    socket.on('send_message', async (payload = {}, acknowledge) => {
       const { chatId, text } = payload || {};
-      if (typeof text !== 'string' || !text.trim() || text.length > 10000) return;
+      const reply = (result) => { if (typeof acknowledge === 'function') acknowledge(result); };
+      if (typeof text !== 'string' || !text.trim() || text.length > 10000) {
+        reply({ ok: false, message: 'Enter a valid message.' });
+        return;
+      }
+      let saved = false;
       try {
         const chat = await Chat.findById(chatId).populate('participants');
-        if (!chat || !chat.participants.some((participant) => participant._id.toString() === userId)) return;
+        if (!chat || !chat.participants.some((participant) => participant._id.toString() === userId)) {
+          reply({ ok: false, message: 'Conversation unavailable.' });
+          return;
+        }
 
         let message = await Message.create({
           chatId,
@@ -134,9 +147,11 @@ const socketHandler = (io) => {
           text: text.trim(),
           status: 'delivered',
         });
+        saved = true;
         message = await message.populate('senderId', 'name profilePic email');
         await Chat.findByIdAndUpdate(chatId, { lastMessage: message._id });
         socket.emit('message_sent', message);
+        reply({ ok: true, message });
 
         const aiParticipant = chat.participants.find((participant) => participant.email === 'ai@peervo.bot');
         if (aiParticipant) {
@@ -177,6 +192,7 @@ const socketHandler = (io) => {
           }
         }
       } catch (err) {
+        if (!saved) reply({ ok: false, message: 'Could not send the message.' });
         console.error('Error handling send_message:', err.message);
       }
     });
@@ -184,17 +200,15 @@ const socketHandler = (io) => {
     socket.on('mark_message_read', async (payload = {}) => {
       const { chatId } = payload || {};
       try {
-        if (!(await getChatForUser(chatId))) return;
-        await Message.updateMany(
-          { chatId, senderId: { $ne: userId }, status: { $ne: 'read' } },
-          { $set: { status: 'read' } }
-        );
+        const chat = await getChatForUser(chatId);
+        if (!chat) return;
+        const readMessageIds = await markChatMessagesRead(chatId, userId, chat.participants);
         await Notification.updateMany(
           { userId, 'itemRef.itemId': chatId, read: false },
           { $set: { read: true } }
         );
         io.to(userId).emit('notifications_updated');
-        io.to(chatId.toString()).emit('message_read_update', { chatId, userId });
+        io.to(chatId.toString()).emit('message_read_update', { chatId, userId, readMessageIds });
       } catch (err) {
         console.error('Error marking messages read:', err.message);
       }

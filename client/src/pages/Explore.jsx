@@ -1,19 +1,41 @@
 import React, { useState, useEffect, useContext } from 'react';
 import API from '../services/api';
+import { useDebouncedValue, usePagedResults } from '../hooks/usePagedResults';
+import { useCampusStats } from '../hooks/useCampusStats';
+import { useToast } from '../context/ToastContext';
 import ProjectCard from '../components/ProjectCard';
 import ProfileCard from '../components/ProfileCard';
 import { AuthContext } from '../context/AuthContext';
 import { Search, Plus, Flame, Sparkles, Users, FolderGit2, X, Bot, ArrowRight, ShieldCheck } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 
 export default function Explore() {
   const { user } = useContext(AuthContext);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const sharedProjectId = searchParams.get('project');
   const [activeTab, setActiveTab] = useState('projects'); // 'projects' | 'students'
-  const [projects, setProjects] = useState([]);
-  const [students, setStudents] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [sortByTrending, setSortByTrending] = useState(false);
+  const debouncedSearch = useDebouncedValue(searchQuery.trim());
+  const stats = useCampusStats();
+  const { notify, confirm } = useToast();
+  const single = activeTab === 'projects' && Boolean(sharedProjectId);
+  const url = single ? `/projects/${encodeURIComponent(sharedProjectId)}` : activeTab === 'projects' ? '/projects' : '/users/search';
+  const params = activeTab === 'projects'
+    ? { search: debouncedSearch, sort: sortByTrending ? 'trending' : undefined }
+    : { query: debouncedSearch };
+  const results = usePagedResults(url, params, { single, paginate: activeTab === 'projects' });
+  const { items, loading, error: loadError, hasMore, loadingMore, loadMore, retry } = results;
+  const projects = activeTab === 'projects' ? items : [];
+  const students = activeTab === 'students' ? items : [];
+  const [previewNotes, setPreviewNotes] = useState([]);
+  useEffect(() => {
+    const controller = new AbortController();
+    API.get('/notes/search', { params: { sort: 'trending', page: 1, limit: 3 }, signal: controller.signal })
+      .then(({ data }) => setPreviewNotes(data.items || []))
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
 
   // New Project Modal state
   const [showProjectModal, setShowProjectModal] = useState(false);
@@ -28,6 +50,16 @@ export default function Explore() {
   const [modalSubmitting, setModalSubmitting] = useState(false);
   const [modalError, setModalError] = useState('');
   const [bookmarkedIds, setBookmarkedIds] = useState(new Set());
+  const updateBookmark = (id, saved) => setBookmarkedIds((current) => {
+    const next = new Set(current);
+    if (saved) next.add(id.toString());
+    else next.delete(id.toString());
+    return next;
+  });
+
+  useEffect(() => {
+    if (sharedProjectId) setActiveTab('projects');
+  }, [sharedProjectId]);
 
   useEffect(() => {
     if (!user) return;
@@ -43,40 +75,13 @@ export default function Explore() {
       .catch(() => {});
   }, [user]);
 
-  const fetchProjects = async () => {
-    try {
-      let url = '/projects';
-      const params = new URLSearchParams();
-      if (searchQuery) params.append('search', searchQuery);
-      if (sortByTrending) params.append('sort', 'trending');
-      if (params.toString()) url += `?${params.toString()}`;
-
-      const res = await API.get(url);
-      setProjects(res.data);
-    } catch (err) {
-      console.error('Error fetching projects:', err);
+  const clearSharedProject = () => {
+    if (sharedProjectId) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('project');
+      setSearchParams(next, { replace: true });
     }
   };
-
-  const fetchStudents = async () => {
-    try {
-      let url = '/users/search';
-      if (searchQuery) url += `?query=${encodeURIComponent(searchQuery)}`;
-      const res = await API.get(url);
-      setStudents(res.data);
-    } catch (err) {
-      console.error('Error fetching students:', err);
-    }
-  };
-
-  useEffect(() => {
-    setLoading(true);
-    if (activeTab === 'projects') {
-      fetchProjects().finally(() => setLoading(false));
-    } else {
-      fetchStudents().finally(() => setLoading(false));
-    }
-  }, [activeTab, searchQuery, sortByTrending]);
 
   const handleCreateProject = async (e) => {
     e.preventDefault();
@@ -97,7 +102,10 @@ export default function Explore() {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
 
-      setProjects([res.data, ...projects]);
+      setActiveTab('projects');
+      setSearchQuery('');
+      setSearchParams({ project: res.data._id });
+      notify('Project published.');
       setShowProjectModal(false);
       setNewProject({ title: '', description: '', techStack: '', githubLink: '', liveLink: '' });
       setScreenshotFile(null);
@@ -110,12 +118,13 @@ export default function Explore() {
   };
 
   const handleDeleteProject = async (projectId) => {
-    if (!window.confirm('Are you sure you want to delete this project?')) return;
+    if (!await confirm('Are you sure you want to delete this project?')) return;
     try {
       await API.delete(`/projects/${projectId}`);
-      setProjects(projects.filter((p) => p._id !== projectId));
+      results.setItems((items) => items.filter((p) => p._id !== projectId));
+      notify('Project deleted.');
     } catch (err) {
-      console.error('Delete error:', err);
+      notify(err.response?.data?.message || 'Could not delete project.', 'error');
     }
   };
 
@@ -136,7 +145,7 @@ export default function Explore() {
               </div>
               <span className="text-[11px] font-mono text-slate-400 flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-cyan-400" />
-                100% Peer Verified
+                Campus showcase
               </span>
             </div>
 
@@ -177,7 +186,7 @@ export default function Explore() {
                 <FolderGit2 className="w-5 h-5" />
               </div>
               <div>
-                <p className="text-base font-extrabold text-white">50+ Projects</p>
+                <p className="text-base font-extrabold text-white">{stats?.projects ?? '—'} Projects</p>
                 <p className="text-[11px] text-slate-400">Student Repositories</p>
               </div>
             </div>
@@ -187,7 +196,7 @@ export default function Explore() {
                 <Users className="w-5 h-5" />
               </div>
               <div>
-                <p className="text-base font-extrabold text-white">Verified Students</p>
+                <p className="text-base font-extrabold text-white">{stats?.students ?? '—'} Students</p>
                 <p className="text-[11px] text-slate-400">Active Peer Network</p>
               </div>
             </div>
@@ -226,26 +235,22 @@ export default function Explore() {
             </p>
 
             <div className="space-y-2 mb-4">
-              {[
-                { tag: 'CS-401', title: 'Distributed Systems & Consensus', stars: '24' },
-                { tag: 'AI-320', title: 'Deep Learning & Transformer Math', stars: '19' },
-                { tag: 'ECE-210', title: 'Computer Architecture & RISC-V', stars: '15' },
-              ].map((item, idx) => (
+              {previewNotes.map((item) => (
                 <Link
-                  key={idx}
-                  to="/notes"
+                  key={item._id}
+                  to={`/notes?note=${item._id}`}
                   className="p-2.5 rounded-xl bg-slate-950/60 hover:bg-purple-950/30 border border-white/[0.06] hover:border-purple-500/30 transition flex items-center justify-between text-xs group/item"
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="text-[10px] font-mono font-bold text-cyan-400 bg-cyan-500/10 px-1.5 py-0.5 rounded">
-                      {item.tag}
+                      {item.course}
                     </span>
                     <span className="text-slate-200 truncate group-hover/item:text-cyan-300">
                       {item.title}
                     </span>
                   </div>
                   <span className="text-[11px] text-amber-400 font-mono flex items-center gap-0.5 flex-shrink-0">
-                    ★ {item.stars}
+                    ★ {item.likedBy?.length || 0}
                   </span>
                 </Link>
               ))}
@@ -277,7 +282,7 @@ export default function Explore() {
             <FolderGit2 className="w-4 h-4" /> Projects Showcase
           </button>
           <button
-            onClick={() => setActiveTab('students')}
+            onClick={() => { clearSharedProject(); setActiveTab('students'); }}
             className={`flex items-center gap-2 px-5 py-2 rounded-lg text-xs font-extrabold transition ${
               activeTab === 'students'
                 ? 'bg-gradient-to-r from-indigo-600 to-indigo-500 text-white shadow-lg'
@@ -294,7 +299,7 @@ export default function Explore() {
           <input
             type="text"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => { clearSharedProject(); setSearchQuery(e.target.value); }}
             placeholder={activeTab === 'projects' ? 'Search title, tech stack...' : 'Search name, skills...'}
             className="w-full pl-10 pr-4 py-2.5 bg-slate-800/80 border border-slate-700/80 rounded-xl text-white text-xs focus:outline-none focus:border-indigo-500 transition"
           />
@@ -316,45 +321,32 @@ export default function Explore() {
         )}
       </div>
 
-      {/* Grid Display */}
-      {loading ? (
-        <div className="py-20 text-center text-slate-400 flex items-center justify-center gap-2">
-          <div className="w-5 h-5 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></div>
-          <span>Loading showcase items...</span>
-        </div>
-      ) : activeTab === 'projects' ? (
-        projects.length === 0 ? (
-          <div className="py-20 text-center bg-slate-900/40 border border-slate-800/80 rounded-3xl">
-            <FolderGit2 className="w-12 h-12 text-slate-600 mx-auto mb-3 opacity-50" />
-            <h3 className="text-lg font-bold text-slate-300">No Projects Found</h3>
-            <p className="text-xs text-slate-500 mt-1">Be the first student to showcase a project on Peervo!</p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {projects.map((project) => (
-              <ProjectCard
-                key={project._id}
-                project={project}
-                isBookmarked={bookmarkedIds.has(project._id?.toString())}
-                onDelete={handleDeleteProject}
-              />
-            ))}
-          </div>
-        )
-      ) : students.length === 0 ? (
-        <div className="py-20 text-center bg-slate-900/40 border border-slate-800/80 rounded-3xl">
-          <Users className="w-12 h-12 text-slate-600 mx-auto mb-3 opacity-50" />
-          <h3 className="text-lg font-bold text-slate-300">No Students Found</h3>
-          <p className="text-xs text-slate-500 mt-1">Try searching with a different name or skill query.</p>
-        </div>
-      ) : (
-        <div className="space-y-6">
-          {students.map((student) => (
-            <ProfileCard key={student._id} student={student} />
-          ))}
-        </div>
+      {sharedProjectId && activeTab === 'projects' && (
+        <button onClick={clearSharedProject} className="text-sm text-indigo-300 hover:underline">Show all projects</button>
       )}
+      {/* Grid Display */}
+      {loading && <div className="py-20 text-center text-slate-400">Loading showcase items…</div>}
+      {!loading && loadError && items.length === 0 && <div role="alert" className="py-12 text-center text-rose-300">
+        <p>{loadError}</p><button onClick={retry} className="mt-3 underline">Try again</button>
+      </div>}
+      {!loading && !loadError && items.length === 0 && <div className="py-20 text-center text-slate-400">
+        {activeTab === 'projects' ? 'No projects found.' : 'No students found.'}
+      </div>}
+      {!loading && activeTab === 'projects' && projects.length > 0 &&
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          {projects.map((project) => <ProjectCard key={project._id} project={project}
+            isBookmarked={bookmarkedIds.has(project._id?.toString())}
+            onBookmarkChange={updateBookmark} onDelete={handleDeleteProject} />)}
+        </div>}
+      {!loading && activeTab === 'students' && students.length > 0 &&
+        <div className="space-y-6">{students.map((student) => <ProfileCard key={student._id} student={student} />)}</div>}
 
+      {hasMore && !single && <div className="text-center">
+        {loadError && <p role="alert" className="text-rose-300">{loadError}</p>}
+        <button onClick={loadError ? retry : loadMore} disabled={loadingMore} className="rounded-xl bg-indigo-600 px-5 py-2 text-sm font-bold text-white disabled:opacity-50">
+          {loadingMore ? 'Loading…' : loadError ? 'Retry' : 'Load more'}
+        </button>
+      </div>}
       {/* Modal: Create Project Showcase */}
       {showProjectModal && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-start sm:items-center justify-center overflow-y-auto p-2 sm:p-4">

@@ -1,5 +1,7 @@
 const mongoose = require('mongoose');
 const Bookmark = require('../models/Bookmark');
+const Project = require('../models/Project');
+const Note = require('../models/Note');
 
 const bookmarkPopulateOptions = {
   path: 'itemId',
@@ -33,11 +35,17 @@ const addBookmark = async (req, res) => {
   try {
     const { itemType, itemId } = req.body;
 
-    if (!itemType || !itemId) {
-      return res.status(400).json({ message: 'itemType and itemId are required' });
+    if (!['project', 'note'].includes(itemType) || !mongoose.Types.ObjectId.isValid(itemId)) {
+      return res.status(400).json({ message: 'A valid item type and item ID are required' });
     }
 
     const itemModel = itemType === 'note' ? 'Note' : 'Project';
+    const itemExists = itemType === 'note'
+      ? await Note.exists({ _id: itemId })
+      : await Project.exists({ _id: itemId });
+    if (!itemExists) {
+      return res.status(404).json({ message: 'Cannot bookmark an item that no longer exists' });
+    }
 
     const existingBookmark = await Bookmark.findOne({
       userId: req.user._id,

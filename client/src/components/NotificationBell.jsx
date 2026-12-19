@@ -21,23 +21,19 @@ export default function NotificationBell() {
   }, []);
 
   const handleNotificationClick = (notif) => {
-    markAsRead(notif._id);
+    if (!notif.read) markAsRead(notif._id);
     setIsOpen(false);
     if (notif.type === 'message') {
-      navigate('/chat');
+      navigate('/chat', { state: { selectedChatId: notif.itemRef?.itemId } });
     } else if (notif.itemRef?.itemType === 'project') {
       navigate(`/explore?project=${notif.itemRef.itemId}`);
     } else if (notif.itemRef?.itemType === 'note') {
-      navigate('/notes');
+      navigate(`/notes?note=${notif.itemRef.itemId}`);
     }
   };
 
   const handleToggleDropdown = () => {
-    const nextState = !isOpen;
-    if (nextState && unreadCount > 0) {
-      markAllAsRead();
-    }
-    setIsOpen(nextState);
+    setIsOpen((open) => !open);
   };
 
   return (

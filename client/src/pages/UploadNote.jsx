@@ -1,10 +1,12 @@
 import React, { useState, useContext } from 'react';
 import API from '../services/api';
+import { useToast } from '../context/ToastContext';
 import { AuthContext } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { UploadCloud, BookOpen, Tag, FileText, ArrowRight } from 'lucide-react';
 
 export default function UploadNote() {
+  const { notify } = useToast();
   const { user } = useContext(AuthContext);
   const navigate = useNavigate();
 
@@ -36,6 +38,7 @@ export default function UploadNote() {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
 
+      notify('Note uploaded.');
       navigate('/notes');
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to upload course note');

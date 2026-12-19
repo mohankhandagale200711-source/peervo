@@ -3,8 +3,9 @@ import { SocketContext } from '../context/SocketContext';
 import { AuthContext } from '../context/AuthContext';
 import { Phone, PhoneOff, Mic, MicOff, Volume2, VolumeX, X, PhoneCall, AlertCircle } from 'lucide-react';
 import { getMediaUrl } from '../utils/urlHelper';
+import { takeCallIceCandidates } from '../utils/callIceBuffer';
 
-export default function AudioCallModal({ activeChat, isOpen, onClose }) {
+export default function AudioCallModal({ activeChat, isOpen, onClose, incomingCall, onCallHandled }) {
   const { user } = useContext(AuthContext);
   const { socket } = useContext(SocketContext);
 
@@ -25,6 +26,43 @@ export default function AudioCallModal({ activeChat, isOpen, onClose }) {
   const pendingCandidatesRef = useRef([]);
   const callChatIdRef = useRef(null);
   const remoteUserIdRef = useRef(null);
+  const socketRef = useRef(socket);
+  const mountedRef = useRef(false);
+  const mediaRequestRef = useRef(0);
+  socketRef.current = socket;
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      queueMicrotask(() => {
+        if (mountedRef.current) return;
+        if (remoteUserIdRef.current && callChatIdRef.current) {
+          socketRef.current?.emit('end_call_audio', { to: remoteUserIdRef.current, chatId: callChatIdRef.current });
+        }
+        peerConnectionRef.current?.close();
+        streamRef.current?.getTracks().forEach((track) => track.stop());
+      });
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!incomingCall) return;
+    for (const candidate of takeCallIceCandidates('audio')) {
+      if (!pendingCandidatesRef.current.some((item) => JSON.stringify(item) === JSON.stringify(candidate))) {
+        pendingCandidatesRef.current.push(candidate);
+      }
+    }
+    setCallError('');
+    setReceivingCall(true);
+    setCaller(incomingCall.from);
+    setCallerName(incomingCall.name);
+    setCallerSignal(incomingCall.signal);
+    callChatIdRef.current = incomingCall.chatId;
+    remoteUserIdRef.current = incomingCall.from;
+    window.dispatchEvent(new Event('peervo_call_handled'));
+    onCallHandled?.();
+  }, [incomingCall]);
 
   const otherUser = activeChat?.isGroup
     ? null
@@ -71,6 +109,7 @@ export default function AudioCallModal({ activeChat, isOpen, onClose }) {
   };
 
   const cleanupCall = (notifyRemote = true) => {
+    mediaRequestRef.current += 1;
     if (notifyRemote && socket && remoteUserIdRef.current && callChatIdRef.current) {
       socket.emit('end_call_audio', { to: remoteUserIdRef.current, chatId: callChatIdRef.current });
     }
@@ -97,16 +136,6 @@ export default function AudioCallModal({ activeChat, isOpen, onClose }) {
 
   useEffect(() => {
     if (!socket) return;
-
-    const handleIncomingAudio = (data) => {
-      setCallError('');
-      setReceivingCall(true);
-      setCaller(data.from);
-      setCallerName(data.name);
-      setCallerSignal(data.signal);
-      callChatIdRef.current = data.chatId;
-      remoteUserIdRef.current = data.from;
-    };
 
     const handleAcceptedAudio = async (signal) => {
       setCallAccepted(true);
@@ -139,13 +168,11 @@ export default function AudioCallModal({ activeChat, isOpen, onClose }) {
       cleanupCall(false);
     };
 
-    socket.on('call_incoming_audio', handleIncomingAudio);
     socket.on('call_accepted_audio', handleAcceptedAudio);
     socket.on('ice_candidate_audio', handleIceAudio);
     socket.on('call_ended_audio', handleEndedAudio);
 
     return () => {
-      socket.off('call_incoming_audio', handleIncomingAudio);
       socket.off('call_accepted_audio', handleAcceptedAudio);
       socket.off('ice_candidate_audio', handleIceAudio);
       socket.off('call_ended_audio', handleEndedAudio);
@@ -153,12 +180,17 @@ export default function AudioCallModal({ activeChat, isOpen, onClose }) {
   }, [socket]);
 
   const startLocalAudioStream = async () => {
+    const request = ++mediaRequestRef.current;
     try {
       if (!navigator.mediaDevices?.getUserMedia) {
         setCallError('Microphone access requires HTTPS or localhost.');
         return null;
       }
       const audioStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      if (!mountedRef.current || request !== mediaRequestRef.current) {
+        audioStream.getTracks().forEach((track) => track.stop());
+        return null;
+      }
       streamRef.current = audioStream;
       setStream(audioStream);
       return audioStream;

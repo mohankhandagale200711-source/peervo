@@ -1,8 +1,23 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { useToast } from '../context/ToastContext';
 import { Check, CheckCheck } from 'lucide-react';
 import { getMediaUrl } from '../utils/urlHelper';
 
-export default function MessageBubble({ message, isOwn }) {
+export default function MessageBubble({ message, isOwn, onEdit, onDelete }) {
+  const { confirm } = useToast();
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState('');
+  const [saving, setSaving] = useState(false);
+  const save = async (event) => {
+    event.preventDefault();
+    if (!text.trim() || saving) return;
+    setSaving(true);
+    try { if (await onEdit(message._id, text)) setEditing(false); }
+    finally { setSaving(false); }
+  };
+  const remove = async () => {
+    if (await confirm('Delete this message for everyone?')) await onDelete(message._id);
+  };
   const formattedTime = message.createdAt
     ? new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     : '';
@@ -39,10 +54,14 @@ export default function MessageBubble({ message, isOwn }) {
           </span>
         )}
 
-        <p className="whitespace-pre-wrap break-words">{message.text}</p>
+        {editing ? <form onSubmit={save} className="space-y-2">
+          <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={10000} className="w-full rounded-lg bg-slate-900 p-2 text-white" />
+          <div className="flex gap-3 text-xs"><button disabled={saving || !text.trim()}>Save</button><button type="button" onClick={() => setEditing(false)}>Cancel</button></div>
+        </form> : <p className="whitespace-pre-wrap break-words">{message.text}</p>}
 
         <div className={`flex items-center justify-end gap-1 mt-1 text-[10px] ${isOwn ? 'text-indigo-200' : 'text-slate-400'}`}>
           <span>{formattedTime}</span>
+          {message.editedAt && <span>edited</span>}
           {isOwn && (
             <span>
               {message.status === 'read' ? (
@@ -55,6 +74,10 @@ export default function MessageBubble({ message, isOwn }) {
             </span>
           )}
         </div>
+        {isOwn && !editing && onEdit && <div className="mt-1 flex justify-end gap-3 text-[10px] text-indigo-100">
+          <button onClick={() => { setText(message.text); setEditing(true); }}>Edit</button>
+          <button onClick={remove}>Delete</button>
+        </div>}
       </div>
     </div>
   );

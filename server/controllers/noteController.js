@@ -2,12 +2,13 @@ const mongoose = require('mongoose');
 const Note = require('../models/Note');
 const Notification = require('../models/Notification');
 const { escapeRegex } = require('../utils/escapeRegex');
+const { pageOptions, pageResult } = require('../utils/pagination');
 const { sanitizeUrl } = require('../utils/sanitizeUrl');
 const path = require('path');
 const fs = require('fs');
 const cloudinary = require('cloudinary').v2;
 const { isAdminUser } = require('../config/adminConfig');
-const { cleanupContentReferences } = require('../utils/contentCleanup');
+const { cleanupContentReferences, deleteUploadAsset } = require('../utils/contentCleanup');
 
 // @desc    Upload course note (PDF/DOC/Image)
 // @route   POST /api/notes
@@ -86,6 +87,7 @@ const getNotesByCourse = async (req, res) => {
 const searchNotes = async (req, res) => {
   try {
     const { q, query: searchParam, course, tag, sort } = req.query;
+    const pagination = pageOptions(req.query);
     const searchText = q || searchParam;
     let query = {};
 
@@ -111,19 +113,21 @@ const searchNotes = async (req, res) => {
         { $match: query },
         { $addFields: { likeCount: { $size: { $ifNull: ['$likedBy', []] } } } },
         { $sort: { likeCount: -1, createdAt: -1, _id: -1 } },
-        { $limit: 200 },
+        ...(pagination ? [{ $skip: pagination.skip }] : []),
+        { $limit: pagination ? pagination.limit + 1 : 200 },
         { $project: { likeCount: 0 } },
       ]);
       await Note.populate(notes, { path: 'uploadedBy', select: 'name email profilePic' });
-      return res.json(notes);
+      return res.json(pageResult(notes, pagination));
     }
 
-    const notes = await Note.find(query)
+    let noteQuery = Note.find(query)
       .populate('uploadedBy', 'name email profilePic')
-      .sort({ createdAt: -1 })
-      .limit(200);
+      .sort(pagination ? { createdAt: -1, _id: -1 } : { createdAt: -1 });
+    if (pagination) noteQuery = noteQuery.skip(pagination.skip);
+    const notes = await noteQuery.limit(pagination ? pagination.limit + 1 : 200);
 
-    res.json(notes);
+    res.json(pageResult(notes, pagination));
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -132,6 +136,9 @@ const searchNotes = async (req, res) => {
 // Get a note for links from the dashboard and notifications.
 const getNoteById = async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid note ID' });
+    }
     const note = await Note.findById(req.params.id).populate('uploadedBy', 'name email profilePic');
     if (!note) return res.status(404).json({ message: 'Note not found' });
     res.json(note);
@@ -210,6 +217,7 @@ const deleteNote = async (req, res) => {
 
     await note.deleteOne();
     await cleanupContentReferences('note', note._id);
+    await deleteUploadAsset(note.fileUrl);
     res.json({ message: 'Note deleted successfully' });
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -278,8 +286,13 @@ const downloadNoteFile = async (req, res) => {
       return res.send(buffer);
     };
 
-    const directResp = await fetch(fileUrl);
-    if (directResp.ok) {
+    let directResp;
+    try {
+      directResp = await fetch(fileUrl);
+    } catch (error) {
+      console.warn('Direct note download failed:', error.message);
+    }
+    if (directResp?.ok) {
       return await sendUpstream(directResp);
     }
 
@@ -307,7 +320,7 @@ const downloadNoteFile = async (req, res) => {
       }
     }
 
-    return res.status(directResp.status || 502).json({ message: 'Unable to retrieve note file from storage' });
+    return res.status(directResp?.status || 502).json({ message: 'Unable to retrieve note file from storage' });
   } catch (error) {
     console.error('Error downloading note file:', error);
     res.status(500).json({ message: error.message || 'Failed to retrieve note file' });

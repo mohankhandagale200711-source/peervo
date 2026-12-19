@@ -18,6 +18,8 @@ router.route('/')
 
 router.post('/group', createGroupChat);
 router.get('/messages/:chatId', fetchMessages);
+router.put('/messages/:id', require('../controllers/messageActions').changeMessage);
+router.delete('/messages/:id', require('../controllers/messageActions').changeMessage);
 router.post('/message', sendMessage);
 router.post('/execute-code', executeCode);
 

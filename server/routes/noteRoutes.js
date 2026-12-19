@@ -4,6 +4,7 @@ const {
   createNote,
   getNotesByCourse,
   searchNotes,
+  getNoteById,
   starNote,
   deleteNote,
   incrementDownloads,
@@ -20,6 +21,7 @@ router.route('/')
   .post(protect, upload.single('file'), createNote);
 
 router.route('/:id')
+  .get(getNoteById)
   .delete(protect, deleteNote);
 
 router.put('/:id/star', protect, starNote);

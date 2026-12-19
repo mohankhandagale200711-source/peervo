@@ -2,9 +2,10 @@ const mongoose = require('mongoose');
 const Project = require('../models/Project');
 const Notification = require('../models/Notification');
 const { escapeRegex } = require('../utils/escapeRegex');
+const { pageOptions, pageResult } = require('../utils/pagination');
 const { sanitizeUrl } = require('../utils/sanitizeUrl');
 const { isAdminUser } = require('../config/adminConfig');
-const { cleanupContentReferences } = require('../utils/contentCleanup');
+const { cleanupContentReferences, deleteUploadAsset } = require('../utils/contentCleanup');
 
 // @desc    Create a new project
 // @route   POST /api/projects
@@ -62,6 +63,7 @@ const createProject = async (req, res) => {
 const getProjects = async (req, res) => {
   try {
     const { search, tech, sort } = req.query;
+    const pagination = pageOptions(req.query);
     let query = {};
 
     if (search) {
@@ -83,19 +85,21 @@ const getProjects = async (req, res) => {
         { $match: query },
         { $addFields: { likeCount: { $size: { $ifNull: ['$likedBy', []] } } } },
         { $sort: { likeCount: -1, createdAt: -1, _id: -1 } },
-        { $limit: 200 },
+        ...(pagination ? [{ $skip: pagination.skip }] : []),
+        { $limit: pagination ? pagination.limit + 1 : 200 },
         { $project: { likeCount: 0 } },
       ]);
       await Project.populate(projects, { path: 'owner', select: 'name email profilePic' });
-      return res.json(projects);
+      return res.json(pageResult(projects, pagination));
     }
 
-    const projects = await Project.find(query)
+    let projectQuery = Project.find(query)
       .populate('owner', 'name email profilePic')
-      .sort(sortOptions)
-      .limit(200);
+      .sort(pagination ? { ...sortOptions, _id: -1 } : sortOptions);
+    if (pagination) projectQuery = projectQuery.skip(pagination.skip);
+    const projects = await projectQuery.limit(pagination ? pagination.limit + 1 : 200);
 
-    res.json(projects);
+    res.json(pageResult(projects, pagination));
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -165,11 +169,15 @@ const updateProject = async (req, res) => {
         : techStack.split(',').map(s => s.trim()).filter(Boolean);
     }
 
+    const previousScreenshot = project.screenshot;
     if (req.file) {
       project.screenshot = req.file.secure_url || req.file.path || `/uploads/${req.file.filename}`;
     }
 
     const updatedProject = await project.save();
+    if (typeof previousScreenshot === 'string' && previousScreenshot !== updatedProject.screenshot) {
+      await deleteUploadAsset(previousScreenshot);
+    }
     const populated = await Project.findById(updatedProject._id).populate('owner', 'name email profilePic');
 
     res.json(populated);
@@ -198,6 +206,7 @@ const deleteProject = async (req, res) => {
 
     await project.deleteOne();
     await cleanupContentReferences('project', project._id);
+    await deleteUploadAsset(project.screenshot);
     res.json({ message: 'Project deleted successfully' });
   } catch (error) {
     res.status(500).json({ message: error.message });

@@ -115,16 +115,19 @@ echo "Primary Tech: " . implode(", ", $skills);
     if (!socket || !activeChat) return;
 
     const handleCodeSync = (data) => {
-      if (data.senderId !== user._id) {
+      if (data.chatId?.toString() === activeChat._id?.toString() &&
+          data.senderId?.toString() !== user?._id?.toString()) {
         setCode(data.code);
         if (data.language) setLanguage(data.language);
       }
     };
 
     const handleCodeRunSync = (data) => {
-      if (data.senderId !== user._id) {
+      if (data.chatId?.toString() === activeChat._id?.toString() &&
+          data.senderId?.toString() !== user?._id?.toString()) {
         setOutput(data.output);
         setCode(data.code);
+        if (data.language) setLanguage(data.language);
       }
     };
 
@@ -132,8 +135,8 @@ echo "Primary Tech: " . implode(", ", $skills);
     socket.on('code_run_sync', handleCodeRunSync);
 
     return () => {
-      socket.off('code_sync');
-      socket.off('code_run_sync');
+      socket.off('code_sync', handleCodeSync);
+      socket.off('code_run_sync', handleCodeRunSync);
     };
   }, [socket, activeChat, user]);
 

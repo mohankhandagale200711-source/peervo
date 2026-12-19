@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import API from '../services/api';
 import { AuthContext } from './AuthContext';
 import { SocketContext } from './SocketContext';
@@ -9,23 +9,28 @@ export const NotificationProvider = ({ children }) => {
   const { user } = useContext(AuthContext);
   const { socket } = useContext(SocketContext);
   const [notifications, setNotifications] = useState([]);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const requestId = useRef(0);
+  const sessionVersion = useRef(0);
+  const userId = user?._id;
+  const unreadCount = notifications.filter((notification) => !notification.read).length;
 
-  const fetchNotifications = async () => {
-    if (!user) return;
+  const fetchNotifications = useCallback(async () => {
+    if (!userId) return;
+    const currentRequest = ++requestId.current;
     try {
       const res = await API.get('/notifications');
-      setNotifications(res.data);
-      const unread = res.data.filter((n) => !n.read).length;
-      setUnreadCount(unread);
+      if (currentRequest === requestId.current) setNotifications(res.data);
     } catch (err) {
       console.error('Error fetching notifications:', err);
     }
-  };
+  }, [userId]);
 
   useEffect(() => {
+    sessionVersion.current += 1;
+    setNotifications([]);
     fetchNotifications();
-  }, [user]);
+    return () => { requestId.current += 1; sessionVersion.current += 1; };
+  }, [fetchNotifications]);
 
   useEffect(() => {
     if (!socket) return;
@@ -36,7 +41,6 @@ export const NotificationProvider = ({ children }) => {
         if (exists) return prev;
         return [newNotif, ...prev];
       });
-      setUnreadCount((prev) => prev + 1);
     };
 
     const handleUpdated = () => {
@@ -50,25 +54,27 @@ export const NotificationProvider = ({ children }) => {
       socket.off('notification_received', handleNewNotif);
       socket.off('notifications_updated', handleUpdated);
     };
-  }, [socket, user]);
+  }, [socket, fetchNotifications]);
 
   const markAsRead = async (id) => {
+    const version = sessionVersion.current;
     try {
       await API.put(`/notifications/${id}/read`);
+      if (version !== sessionVersion.current) return;
       setNotifications((prev) =>
         prev.map((n) => (n._id?.toString() === id?.toString() ? { ...n, read: true } : n))
       );
-      setUnreadCount((prev) => Math.max(0, prev - 1));
     } catch (err) {
       console.error('Failed to mark notification read:', err);
     }
   };
 
   const markAllAsRead = async () => {
+    const version = sessionVersion.current;
     try {
       await API.put('/notifications/read-all');
+      if (version !== sessionVersion.current) return;
       setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-      setUnreadCount(0);
     } catch (err) {
       console.error('Failed to mark all read:', err);
     }

@@ -6,6 +6,8 @@ const Message = require('../models/Message');
 const Notification = require('../models/Notification');
 const Bookmark = require('../models/Bookmark');
 const Chat = require('../models/Chat');
+const Comment = require('../models/Comment');
+const { deleteUploadAsset } = require('../utils/contentCleanup');
 
 // GET /api/admin/content
 const getAdminContent = async (_req, res) => {
@@ -84,8 +86,8 @@ const deleteUser = async (req, res) => {
 
     // Collect owned project/note IDs so other users' bookmarks & notifications are also cleaned up
     const [ownedProjects, ownedNotes] = await Promise.all([
-      Project.find({ owner: userId }).select('_id'),
-      Note.find({ uploadedBy: userId }).select('_id'),
+      Project.find({ owner: userId }).select('_id screenshot'),
+      Note.find({ uploadedBy: userId }).select('_id fileUrl'),
     ]);
     const projectIds = ownedProjects.map((p) => p._id);
     const noteIds = ownedNotes.map((n) => n._id);
@@ -110,9 +112,14 @@ const deleteUser = async (req, res) => {
         ],
       }),
       Message.deleteMany({ senderId: userId }),
+      Comment.deleteMany({ author: userId }),
       Chat.updateMany({ participants: userId }, { $pull: { participants: userId } }),
     ]);
     await Chat.deleteMany({ $expr: { $lt: [{ $size: '$participants' }, 2] } });
+    await Promise.all([
+      ...ownedProjects.map((project) => deleteUploadAsset(project.screenshot)),
+      ...ownedNotes.map((note) => deleteUploadAsset(note.fileUrl)),
+    ]);
 
     res.json({ message: 'Student user and all associated records deleted successfully' });
   } catch (err) {

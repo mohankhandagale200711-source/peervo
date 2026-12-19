@@ -5,6 +5,7 @@ const Message = require('../models/Message');
 const User = require('../models/User');
 const Notification = require('../models/Notification');
 const { getAiAnswer } = require('../services/aiKnowledgeEngine');
+const { markChatMessagesRead } = require('../utils/markChatMessagesRead');
 
 // Helper to get or create system AI bot user
 const getOrCreateAiUser = async () => {
@@ -34,6 +35,12 @@ const accessChat = async (req, res) => {
 
     if (!userId || !mongoose.Types.ObjectId.isValid(userId)) {
       return res.status(400).json({ message: 'Valid userId parameter is required' });
+    }
+    if (userId.toString() === req.user._id.toString()) {
+      return res.status(400).json({ message: 'You cannot start a direct chat with yourself' });
+    }
+    if (!(await User.exists({ _id: userId }))) {
+      return res.status(404).json({ message: 'Student account not found' });
     }
 
     // Check if chat already exists between these 2 users
@@ -149,7 +156,16 @@ const createGroupChat = async (req, res) => {
       return res.status(400).json({ message: 'Please select at least one teammate to form a group chat' });
     }
 
-    const uniqueParticipants = [...new Set([...users.map((id) => id.toString()), req.user._id.toString()])];
+    const participantIds = [...new Set([...users.map((id) => id.toString()), req.user._id.toString()])];
+    if (participantIds.some((id) => !mongoose.Types.ObjectId.isValid(id))) {
+      return res.status(400).json({ message: 'The teammate list contains an invalid user ID' });
+    }
+    const existingUserIds = await User.find({ _id: { $in: participantIds } }).distinct('_id');
+    const existingIds = new Set(existingUserIds.map((id) => id.toString()));
+    if (participantIds.some((id) => !existingIds.has(id))) {
+      return res.status(404).json({ message: 'One or more selected students no longer exist' });
+    }
+    const uniqueParticipants = participantIds;
 
     const groupChat = await Chat.create({
       chatName: name.trim(),
@@ -192,15 +208,10 @@ const fetchMessages = async (req, res) => {
       return res.status(403).json({ message: 'Not authorized to access this chat' });
     }
 
+    await markChatMessagesRead(chatId, req.user._id, chat.participants);
     const messages = await Message.find({ chatId })
       .populate('senderId', 'name profilePic email')
       .sort({ createdAt: 1 });
-
-    // Mark messages sent by others as read
-    await Message.updateMany(
-      { chatId, senderId: { $ne: req.user._id }, status: { $ne: 'read' } },
-      { $set: { status: 'read' } }
-    );
 
     // Also mark corresponding message notifications as read for current user
     await Notification.updateMany(

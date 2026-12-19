@@ -5,6 +5,7 @@ const Note = require('../models/Note');
 const { isAdminUser } = require('../config/adminConfig');
 const { escapeRegex } = require('../utils/escapeRegex');
 const { sanitizeUrl } = require('../utils/sanitizeUrl');
+const { deleteUploadAsset } = require('../utils/contentCleanup');
 
 // @desc    Get user profile by ID with projects & notes
 // @route   GET /api/users/:id
@@ -50,6 +51,7 @@ const updateProfile = async (req, res) => {
     if (user._id.toString() !== req.user._id.toString()) {
       return res.status(403).json({ message: 'Not authorized to update this profile' });
     }
+    const previousProfilePic = user.profilePic;
 
     const { name, bio, skills, education } = req.body;
 
@@ -73,6 +75,9 @@ const updateProfile = async (req, res) => {
     }
 
     const updatedUser = await user.save();
+    if (previousProfilePic && previousProfilePic !== updatedUser.profilePic) {
+      await deleteUploadAsset(previousProfilePic);
+    }
     const userObject = updatedUser.toObject();
     delete userObject.password;
     userObject.isAdmin = isAdminUser(updatedUser);
