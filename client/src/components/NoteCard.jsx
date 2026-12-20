@@ -115,7 +115,7 @@ export default function NoteCard({ note, isBookmarked: initialBookmarked = false
   const isOwner = Boolean(user && uploadedById?.toString() === user._id?.toString());
 
   return (
-    <div className="bg-slate-900/80 backdrop-blur-xl border border-slate-800/80 hover:border-indigo-500/40 rounded-3xl p-6 shadow-2xl transition-all duration-300 hover:-translate-y-1 hover:shadow-indigo-500/10 flex flex-col justify-between group">
+    <div className="bg-slate-900/80 backdrop-blur-xl border border-slate-800/80 hover:border-indigo-500/40 rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-2xl transition-all duration-300 hover:-translate-y-1 hover:shadow-indigo-500/10 flex flex-col justify-between group min-w-0 overflow-hidden">
       <div>
         {/* Course Badge & File Type Pill */}
         <div className="flex items-center justify-between gap-2 mb-3">
@@ -148,15 +148,15 @@ export default function NoteCard({ note, isBookmarked: initialBookmarked = false
       </div>
 
       {/* Footer Info & Actions */}
-      <div className="pt-4 border-t border-slate-800/80 flex items-center justify-between mt-2">
+      <div className="pt-4 border-t border-slate-800/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mt-2 min-w-0">
         {/* Uploader Details */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 min-w-0">
           <button onClick={handleStar} disabled={starring} title={liked ? 'Remove star' : 'Star note'}
             className={`flex items-center gap-1 px-2 py-1 rounded-xl text-xs ${liked ? 'text-amber-300' : 'text-slate-400'}`}>
             <Star className={`w-4 h-4 ${liked ? 'fill-amber-400' : ''}`} /> {likes.length}
           </button>
           {note.uploadedBy && typeof note.uploadedBy === 'object' ? (
-            <div className="flex items-center gap-2">
+            <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap">
               {note.uploadedBy.profilePic ? (
                 <img src={getMediaUrl(note.uploadedBy.profilePic)} alt="" className="w-6 h-6 rounded-full object-cover border border-indigo-500/40" />
               ) : (
@@ -164,7 +164,7 @@ export default function NoteCard({ note, isBookmarked: initialBookmarked = false
                   {note.uploadedBy.name?.charAt(0)}
                 </div>
               )}
-              <span className="text-xs text-slate-300 font-semibold">{note.uploadedBy.name}</span>
+              <span className="text-xs text-slate-300 font-semibold truncate max-w-28 sm:max-w-none">{note.uploadedBy.name}</span>
             </div>
           ) : (
             <span className="text-xs text-slate-400">Student Contributor</span>
@@ -203,7 +203,7 @@ export default function NoteCard({ note, isBookmarked: initialBookmarked = false
           <button
             onClick={handleDownload}
             disabled={downloading}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-xs font-bold rounded-xl shadow-md shadow-indigo-600/30 transition transform hover:scale-105"
+            className="basis-full sm:basis-auto sm:ml-0 flex w-full sm:w-auto min-w-0 justify-center items-center gap-1.5 px-3 py-2.5 sm:py-2 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-xs font-bold rounded-xl shadow-md shadow-indigo-600/30 transition transform hover:scale-[1.02]"
           >
             <Download className="w-3.5 h-3.5" />
             <span>{downloading ? 'Downloading...' : `${downloads} Downloads`}</span>
