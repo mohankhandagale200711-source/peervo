@@ -179,8 +179,44 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
       socket.emit('stop_typing', activeChat._id);
       socket.timeout(12000).emit('send_message', { chatId: activeChat._id, text: trimmedText }, (error, result) => {
         if (error || !result?.ok) {
-          setNewMessage((current) => current || trimmedText);
-          setSendError(error ? 'Delivery could not be confirmed. Check the conversation before retrying.' : result?.message || 'Could not send the message.');
+          window.setTimeout(async () => {
+            try {
+              const res = await API.get(`/chat/messages/${activeChat._id}`);
+              const delivered = res.data?.some((message) =>
+                message.text === trimmedText &&
+                message.senderId?.email !== 'ai@peervo.bot'
+              );
+              if (delivered) {
+                setMessages(res.data);
+                setSendError('');
+                return;
+              }
+            } catch {
+              // Fall through to the REST retry below.
+            }
+
+            try {
+              const res = await API.post('/chat/message', {
+                chatId: activeChat._id,
+                text: trimmedText,
+              });
+              const { aiReply, ...userMessage } = res.data || {};
+              setMessages((previous) => {
+                const next = [...previous];
+                if (userMessage?._id && !next.some((message) => message._id?.toString() === userMessage._id.toString())) {
+                  next.push(userMessage);
+                }
+                if (aiReply?._id && !next.some((message) => message._id?.toString() === aiReply._id.toString())) {
+                  next.push(aiReply);
+                }
+                return next;
+              });
+              setSendError('');
+            } catch {
+              setNewMessage((current) => current || trimmedText);
+              setSendError(error ? 'Delivery could not be confirmed. Check the conversation before retrying.' : result?.message || 'Could not send the message.');
+            }
+          }, 500);
         }
       });
       return;
