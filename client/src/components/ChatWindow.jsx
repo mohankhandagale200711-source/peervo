@@ -294,10 +294,10 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
   }
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col h-full bg-slate-900 border border-slate-800 rounded-3xl overflow-hidden shadow-2xl">
+    <div className="flex-1 min-h-0 flex flex-col h-full bg-slate-900 border-0 sm:border border-slate-800 rounded-none sm:rounded-3xl overflow-hidden shadow-2xl">
       {/* Header */}
-      <div className="p-3.5 sm:p-4 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between backdrop-blur-md">
-        <div className="flex items-center gap-3">
+      <div className="p-2.5 sm:p-4 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between gap-2 backdrop-blur-md">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
           {/* Mobile Back Button */}
           {onBack && (
             <button
@@ -321,8 +321,8 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
             </div>
           )}
 
-          <div>
-            <h3 className="font-bold text-white text-sm sm:text-base">
+          <div className="min-w-0">
+            <h3 className="font-bold text-white text-sm sm:text-base truncate max-w-[34vw] sm:max-w-none">
               {activeChat.isGroup ? activeChat.chatName : otherUser?.name}
             </h3>
             <p className="text-xs text-slate-400 flex items-center gap-1.5">
@@ -339,7 +339,7 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
         </div>
 
         {/* Action Header Buttons: Whiteboard, Code Playground, Audio Call, Video Call */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <button
             onClick={() => setIsWhiteboardModalOpen(true)}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-bold border border-slate-700 transition"
@@ -413,7 +413,7 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
 
       {/* Message Input Form */}
       {sendError && <p role="alert" className="px-3 py-2 text-sm text-rose-300">{sendError}</p>}
-      <form onSubmit={handleSend} className="p-3 bg-slate-900 border-t border-slate-800 flex items-center gap-2">
+      <form onSubmit={handleSend} className="p-2 sm:p-3 bg-slate-900 border-t border-slate-800 flex items-center gap-2" style={{ paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom, 0px))' }}>
         <input
           type="text"
           value={newMessage}

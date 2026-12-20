@@ -55,7 +55,7 @@ export function ToastProvider({ children }) {
 
   return <ToastContext.Provider value={{ notify, confirm }}>
     {children}
-    <div className="fixed bottom-5 right-4 z-[100] flex max-w-sm flex-col gap-2" aria-live="polite">
+    <div className="fixed bottom-4 left-3 right-3 sm:left-auto sm:right-4 z-[100] flex w-auto sm:max-w-sm flex-col gap-2" style={{ bottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))' }} aria-live="polite">
       {toasts.map((toast) => <div key={toast.id} className={`rounded-xl border px-4 py-3 text-sm text-white shadow-xl ${toast.kind === 'error' ? 'border-rose-500 bg-rose-950' : 'border-emerald-500 bg-slate-900'}`}>
         <button onClick={() => dismiss(toast.id)} className="float-right ml-4" aria-label="Dismiss notification">×</button>{toast.message}
       </div>)}

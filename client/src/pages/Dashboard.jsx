@@ -92,13 +92,13 @@ export default function Dashboard() {
       {/* Grid Mesh Overlay */}
       <div className="absolute inset-0 bg-[linear-gradient(to_right,#1f293708_1px,transparent_1px),linear-gradient(to_bottom,#1f293708_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)] pointer-events-none -z-0" />
 
-      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6 relative z-10 space-y-6">
+      <div className="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 relative z-10 space-y-5 sm:space-y-6">
 
         {/* BENTO GRID */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
 
           {/* BENTO CARD 1: HERO PORTFOLIO SPOTLIGHT (Spans 8 cols) */}
-          <div className="md:col-span-8 rounded-3xl bg-slate-900/30 backdrop-blur-2xl border border-white/[0.08] p-6 sm:p-8 relative overflow-hidden group hover:border-cyan-500/30 transition duration-500 flex flex-col justify-between shadow-2xl">
+          <div className="md:col-span-8 rounded-2xl sm:rounded-3xl bg-slate-900/30 backdrop-blur-2xl border border-white/[0.08] p-4 sm:p-8 relative overflow-hidden group hover:border-cyan-500/30 transition duration-500 flex flex-col justify-between shadow-2xl">
             {/* Neon Glow Corner */}
             <div className="absolute top-0 right-0 w-80 h-80 bg-gradient-to-bl from-cyan-500/10 via-purple-500/5 to-transparent rounded-bl-full pointer-events-none" />
 

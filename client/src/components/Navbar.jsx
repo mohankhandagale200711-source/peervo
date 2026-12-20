@@ -176,6 +176,8 @@ export default function Navbar() {
                   <button
                     onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
                     className="xl:hidden p-2 text-slate-300 hover:text-white hover:bg-slate-800 rounded-xl transition"
+                    aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+                    aria-expanded={mobileMenuOpen}
                   >
                     {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
                   </button>
@@ -202,7 +204,7 @@ export default function Navbar() {
 
         {/* Mobile Dropdown Drawer */}
         {mobileMenuOpen && user && (
-          <div className="xl:hidden bg-slate-950/95 border-b border-slate-800 px-4 pt-3 pb-6 space-y-2 backdrop-blur-2xl">
+          <div className="xl:hidden max-h-[calc(100dvh-4rem)] overflow-y-auto bg-slate-950/95 border-b border-slate-800 px-4 pt-3 pb-6 space-y-2 backdrop-blur-2xl">
             <Link
               to={`/profile/${user._id}`}
               onClick={closeMobileMenu}

@@ -205,10 +205,10 @@ export default function Chat() {
   });
 
   return (
-    <div className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 py-4 sm:py-6 h-[calc(100dvh-8rem)] md:h-[calc(100dvh-5rem)] overflow-hidden flex flex-col md:flex-row gap-4 md:gap-6">
+    <div className="max-w-7xl mx-auto px-0 sm:px-6 lg:px-8 py-0 sm:py-6 h-[calc(100dvh-4rem)] sm:h-[calc(100dvh-5rem)] overflow-hidden flex flex-col md:flex-row gap-0 sm:gap-6">
       {/* Sidebar: Chats List (Hidden on mobile if viewing an active chat) */}
       <div
-        className={`w-full md:w-80 lg:w-96 bg-slate-900 border border-slate-800 rounded-3xl p-4 flex flex-col shadow-2xl ${
+        className={`w-full md:w-80 lg:w-96 bg-slate-900 border-0 sm:border border-slate-800 rounded-none sm:rounded-3xl p-3 sm:p-4 flex flex-col shadow-2xl ${
           showMobileChatWindow ? 'hidden md:flex' : 'flex'
         }`}
       >

@@ -130,7 +130,7 @@ export default function Explore() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 text-slate-100">
+    <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-5 sm:space-y-8 text-slate-100">
       {/* Apple-Style Bento Grid Showcase Header */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Bento Card 1: Verified Engineering Portfolio & Project Widgets (8 cols) */}

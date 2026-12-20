@@ -42,7 +42,7 @@ export default function MessageBubble({ message, isOwn, onEdit, onDelete }) {
       )}
 
       <div
-        className={`max-w-xs sm:max-w-md px-4 py-2.5 rounded-2xl shadow-md text-sm leading-relaxed ${
+        className={`max-w-[78vw] sm:max-w-md px-3 sm:px-4 py-2.5 rounded-2xl shadow-md text-sm leading-relaxed ${
           isOwn
             ? 'bg-indigo-600 text-white rounded-br-none'
             : 'bg-slate-800 text-slate-100 border border-slate-700/60 rounded-bl-none'
