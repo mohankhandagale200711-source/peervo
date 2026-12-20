@@ -1,9 +1,9 @@
-import React, { useState, useEffect, useRef, useContext } from 'react';
+import { useState, useEffect, useRef, useContext, useCallback } from 'react';
 import { SocketContext } from '../context/SocketContext';
 import { AuthContext } from '../context/AuthContext';
 import { Phone, PhoneOff, Mic, MicOff, Volume2, VolumeX, X, PhoneCall, AlertCircle } from 'lucide-react';
 import { getMediaUrl } from '../utils/urlHelper';
-import { takeCallIceCandidates } from '../utils/callIceBuffer';
+import { takeCallIceCandidates, matchesCallChat } from '../utils/callIceBuffer';
 
 export default function AudioCallModal({ activeChat, isOpen, onClose, incomingCall, onCallHandled }) {
   const { user } = useContext(AuthContext);
@@ -62,7 +62,7 @@ export default function AudioCallModal({ activeChat, isOpen, onClose, incomingCa
     remoteUserIdRef.current = incomingCall.from;
     window.dispatchEvent(new Event('peervo_call_handled'));
     onCallHandled?.();
-  }, [incomingCall]);
+  }, [incomingCall, onCallHandled]);
 
   const otherUser = activeChat?.isGroup
     ? null
@@ -97,7 +97,7 @@ export default function AudioCallModal({ activeChat, isOpen, onClose, incomingCa
     }
   }, [isOpen]);
 
-  const flushPendingCandidates = async (peer) => {
+  const flushPendingCandidates = useCallback(async (peer) => {
     while (pendingCandidatesRef.current.length > 0) {
       const candidate = pendingCandidatesRef.current.shift();
       try {
@@ -106,9 +106,9 @@ export default function AudioCallModal({ activeChat, isOpen, onClose, incomingCa
         console.error('Error flushing queued audio ICE candidate:', err);
       }
     }
-  };
+  }, []);
 
-  const cleanupCall = (notifyRemote = true) => {
+  const cleanupCall = useCallback((notifyRemote = true) => {
     mediaRequestRef.current += 1;
     if (notifyRemote && socket && remoteUserIdRef.current && callChatIdRef.current) {
       socket.emit('end_call_audio', { to: remoteUserIdRef.current, chatId: callChatIdRef.current });
@@ -132,12 +132,13 @@ export default function AudioCallModal({ activeChat, isOpen, onClose, incomingCa
     setIsSpeakerMuted(false);
     setCallError('');
     onClose();
-  };
+  }, [socket, onClose]);
 
   useEffect(() => {
     if (!socket) return;
 
     const handleAcceptedAudio = async (signal) => {
+      if (!matchesCallChat(signal, callChatIdRef.current)) return;
       setCallAccepted(true);
       if (peerConnectionRef.current && signal) {
         try {
@@ -152,6 +153,7 @@ export default function AudioCallModal({ activeChat, isOpen, onClose, incomingCa
 
     const handleIceAudio = async (candidate) => {
       if (!candidate) return;
+      if (!matchesCallChat(candidate, callChatIdRef.current)) return;
       const peer = peerConnectionRef.current;
       if (peer && peer.remoteDescription) {
         try {
@@ -177,7 +179,7 @@ export default function AudioCallModal({ activeChat, isOpen, onClose, incomingCa
       socket.off('ice_candidate_audio', handleIceAudio);
       socket.off('call_ended_audio', handleEndedAudio);
     };
-  }, [socket]);
+  }, [socket, cleanupCall, flushPendingCandidates]);
 
   const startLocalAudioStream = async () => {
     const request = ++mediaRequestRef.current;

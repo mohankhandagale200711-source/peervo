@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useContext } from 'react';
+import { useState, useEffect, useContext } from 'react';
 import API from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { SocketContext } from '../context/SocketContext';
-import { Users, FolderGit2, FileText, MessageSquare, ShieldCheck, Trash2, RefreshCw, Sparkles, Activity } from 'lucide-react';
+import { Users, FolderGit2, FileText, ShieldCheck, Trash2, RefreshCw, Sparkles, Activity } from 'lucide-react';
 import { getMediaUrl } from '../utils/urlHelper';
 
 export default function AdminDashboard() {

@@ -1,6 +1,5 @@
-import React, { useState, useEffect, useRef, useContext } from 'react';
+import { useState, useEffect, useRef, useContext } from 'react';
 import { SocketContext } from '../context/SocketContext';
-import { AuthContext } from '../context/AuthContext';
 import { Palette, Download, Trash2, X, Sparkles, Circle, Square, Minus, Edit3, Eraser } from 'lucide-react';
 
 const drawStroke = (ctx, data) => {
@@ -31,9 +30,7 @@ const drawStroke = (ctx, data) => {
 };
 
 export default function WhiteboardModal({ activeChat, isOpen, onClose }) {
-  const { user } = useContext(AuthContext);
   const { socket } = useContext(SocketContext);
-
   const canvasRef = useRef(null);
   const strokesRef = useRef([]);
   const isDrawing = useRef(false);

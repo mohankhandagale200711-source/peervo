@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Sparkles } from 'lucide-react';
 
+const brandLetters = ['P', 'E', 'E', 'R', 'V', 'O'];
+
 export default function SplashScreen({ onFinish }) {
-  const brandLetters = ['P', 'E', 'E', 'R', 'V', 'O'];
   const [visibleCount, setVisibleCount] = useState(0);
 
   // 1. Reveal letters P - E - E - R - V - O one by one sequentially

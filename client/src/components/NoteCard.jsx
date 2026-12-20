@@ -1,4 +1,4 @@
-import React, { useState, useContext, useEffect, useRef } from 'react';
+import { useState, useContext, useEffect, useRef } from 'react';
 import { Download, Bookmark, Sparkles, Tag, Trash2, Star } from 'lucide-react';
 import { AuthContext } from '../context/AuthContext';
 import API from '../services/api';
@@ -69,10 +69,10 @@ export default function NoteCard({ note, isBookmarked: initialBookmarked = false
         const updated = await API.put(`/notes/${note._id}/download`);
         setDownloads(updated.data.downloads);
         if (onDownload) onDownload(note._id);
-      } catch (err) {
+      } catch {
         setActionError('File downloaded, but the download count could not be updated.');
       }
-    } catch (err) {
+    } catch {
       setActionError('Could not download this note. Please try again.');
     } finally {
       setDownloading(false);

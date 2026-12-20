@@ -1,8 +1,8 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { SocketContext } from './SocketContext';
 import AudioCallModal from '../components/AudioCallModal';
 import VideoCallModal from '../components/VideoCallModal';
-import { startCallIceBuffer, bufferCallIceCandidate, takeCallIceCandidates } from '../utils/callIceBuffer';
+import { startCallIceBuffer, bufferCallIceCandidate, takeCallIceCandidates, matchesCallChat } from '../utils/callIceBuffer';
 
 export const CallContext = createContext(null);
 
@@ -43,8 +43,14 @@ export function CallProvider({ children }) {
     };
     const video = (data) => receive('video', data);
     const audio = (data) => receive('audio', data);
-    const videoIce = (candidate) => bufferCallIceCandidate('video', candidate);
-    const audioIce = (candidate) => bufferCallIceCandidate('audio', candidate);
+    const ice = (type, candidate) => {
+      const active = currentCall.current;
+      if (active?.type !== type) return;
+      if (!matchesCallChat(candidate, active.chat._id)) return;
+      bufferCallIceCandidate(type, candidate);
+    };
+    const videoIce = (candidate) => ice('video', candidate);
+    const audioIce = (candidate) => ice('audio', candidate);
     const ended = (type, data) => {
       const active = currentCall.current;
       if (active?.type === type && active.chat._id?.toString() === data?.chatId?.toString()) closeCall();

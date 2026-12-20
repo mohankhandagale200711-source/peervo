@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext } from 'react';
+import { useState, useEffect, useContext } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import API from '../services/api';
 import { getMediaUrl } from '../utils/urlHelper';
@@ -6,34 +6,17 @@ import { AuthContext } from '../context/AuthContext';
 import { SocketContext } from '../context/SocketContext';
 import { useCampusStats } from '../hooks/useCampusStats';
 import {
-  Sparkles,
-  FolderGit2,
   FileText,
-  CheckCircle2,
   ArrowUpRight,
   Star,
   GitBranch,
   Terminal,
-  Cpu,
-  BookOpen,
   Users,
   Bot,
-  Layers,
-  Search,
-  Compass,
-  Bookmark,
-  ShieldCheck,
-  TrendingUp,
-  Code2,
   Activity,
-  Flame,
   Plus,
-  ExternalLink,
-  Command,
-  SlidersHorizontal,
   ChevronRight,
   MessageSquare,
-  GraduationCap,
   Award,
   Zap,
 } from 'lucide-react';
@@ -47,13 +30,11 @@ export default function Dashboard() {
   const [projects, setProjects] = useState([]);
   const [notes, setNotes] = useState([]);
   const [students, setStudents] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [selectedNoteCategory, setSelectedNoteCategory] = useState('All');
 
   useEffect(() => {
     const fetchDashboardData = async () => {
       try {
-        setLoading(true);
         const [projRes, studRes] = await Promise.allSettled([
           API.get('/projects?sort=trending'),
           API.get('/users/search'),
@@ -68,8 +49,6 @@ export default function Dashboard() {
         }
       } catch (err) {
         console.error('Error loading dashboard data:', err);
-      } finally {
-        setLoading(false);
       }
     };
 

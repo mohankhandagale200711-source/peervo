@@ -1,13 +1,12 @@
-import React, { useState, useContext } from 'react';
+import { useState } from 'react';
 import API from '../services/api';
 import { useToast } from '../context/ToastContext';
-import { AuthContext } from '../context/AuthContext';
+
 import { useNavigate } from 'react-router-dom';
 import { UploadCloud, BookOpen, Tag, FileText, ArrowRight } from 'lucide-react';
 
 export default function UploadNote() {
   const { notify } = useToast();
-  const { user } = useContext(AuthContext);
   const navigate = useNavigate();
 
   const [title, setTitle] = useState('');

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext } from 'react';
+import { useState, useEffect, useContext } from 'react';
 import API from '../services/api';
 import { useDebouncedValue, usePagedResults } from '../hooks/usePagedResults';
 import { useToast } from '../context/ToastContext';
@@ -71,7 +71,7 @@ export default function Notes() {
         );
         setBookmarkedIds(ids);
       })
-      .catch(() => {});
+      .catch(() => undefined);
   }, [user]);
 
 

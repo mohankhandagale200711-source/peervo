@@ -1,5 +1,10 @@
 const pending = new Map();
 
+// Older servers send signals without a chat ID.
+export function matchesCallChat(payload, chatId) {
+  return !payload?.chatId || (chatId != null && payload.chatId.toString() === chatId.toString());
+}
+
 export function startCallIceBuffer(type) {
   pending.set(type, []);
 }

@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useRef, useContext } from 'react';
+import { useState, useEffect, useRef, useContext, useCallback } from 'react';
 import { SocketContext } from '../context/SocketContext';
-import { takeCallIceCandidates } from '../utils/callIceBuffer';
+import { takeCallIceCandidates, matchesCallChat } from '../utils/callIceBuffer';
 import { AuthContext } from '../context/AuthContext';
 import { Video, VideoOff, Mic, MicOff, Monitor, PhoneOff, Sparkles, X, PhoneCall, AlertCircle } from 'lucide-react';
 
@@ -69,7 +69,7 @@ export default function VideoCallModal({ activeChat, isOpen, onClose, incomingCa
     remoteUserIdRef.current = incomingCall.from;
     window.dispatchEvent(new Event('peervo_call_handled'));
     onCallHandled?.();
-  }, [incomingCall]);
+  }, [incomingCall, onCallHandled]);
 
   const otherUser = activeChat?.isGroup
     ? null
@@ -110,7 +110,7 @@ export default function VideoCallModal({ activeChat, isOpen, onClose, incomingCa
     };
   };
 
-  const attachVideo = (videoElement, mediaStream, isRemote = false) => {
+  const attachVideo = useCallback((videoElement, mediaStream, isRemote = false) => {
     if (!videoElement || !mediaStream) return;
     if (videoElement.srcObject !== mediaStream) {
       videoElement.srcObject = mediaStream;
@@ -127,19 +127,19 @@ export default function VideoCallModal({ activeChat, isOpen, onClose, incomingCa
           // Autoplay with sound was blocked; mute to let video render immediately and offer unmute button
           videoElement.muted = true;
           setRemotePlaybackBlocked(true);
-          videoElement.play().catch(() => {});
+          videoElement.play().catch(() => undefined);
         });
     }
-  };
+  }, []);
 
-  const attachStreams = () => {
+  const attachStreams = useCallback(() => {
     attachVideo(myVideoRef.current, streamRef.current);
     attachVideo(userVideoRef.current, remoteStreamRef.current, true);
-  };
+  }, [attachVideo]);
 
   useEffect(() => {
     attachStreams();
-  }, [isOpen, callAccepted, receivingCall, stream, remoteStream]);
+  }, [isOpen, callAccepted, receivingCall, stream, remoteStream, attachStreams]);
 
   useEffect(() => {
     if (isOpen) {
@@ -148,7 +148,7 @@ export default function VideoCallModal({ activeChat, isOpen, onClose, incomingCa
     }
   }, [isOpen]);
 
-  const flushPendingCandidates = async (peer) => {
+  const flushPendingCandidates = useCallback(async (peer) => {
     while (pendingCandidatesRef.current.length > 0) {
       const candidate = pendingCandidatesRef.current.shift();
       try {
@@ -157,9 +157,9 @@ export default function VideoCallModal({ activeChat, isOpen, onClose, incomingCa
         console.error('Error flushing queued ICE candidate:', err);
       }
     }
-  };
+  }, []);
 
-  const cleanupCall = (notifyRemote = true) => {
+  const cleanupCall = useCallback((notifyRemote = true) => {
     mediaRequestRef.current += 1;
     setCallEnded(true);
     if (notifyRemote && socket && remoteUserIdRef.current && callChatIdRef.current) {
@@ -198,12 +198,13 @@ export default function VideoCallModal({ activeChat, isOpen, onClose, incomingCa
     setIsVideoOff(false);
     setCallError('');
     onClose();
-  };
+  }, [socket, onClose]);
 
   useEffect(() => {
     if (!socket) return;
 
     const handleCallAccepted = async (signal) => {
+      if (!matchesCallChat(signal, callChatIdRef.current)) return;
       setCallAccepted(true);
       if (peerConnectionRef.current && signal) {
         try {
@@ -218,6 +219,7 @@ export default function VideoCallModal({ activeChat, isOpen, onClose, incomingCa
 
     const handleIceCandidate = async (candidate) => {
       if (!candidate) return;
+      if (!matchesCallChat(candidate, callChatIdRef.current)) return;
       const peer = peerConnectionRef.current;
       if (peer && peer.remoteDescription) {
         try {
@@ -243,7 +245,7 @@ export default function VideoCallModal({ activeChat, isOpen, onClose, incomingCa
       socket.off('ice_candidate', handleIceCandidate);
       socket.off('call_ended', handleCallEnded);
     };
-  }, [socket]);
+  }, [socket, cleanupCall, flushPendingCandidates]);
 
   // Start Local Media Stream (Camera & Mic, with audio-only fallback if no webcam is free)
   const startLocalStream = async () => {

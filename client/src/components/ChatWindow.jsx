@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useContext } from 'react';
+import { useState, useEffect, useRef, useContext } from 'react';
 import { SocketContext } from '../context/SocketContext';
 import { AuthContext } from '../context/AuthContext';
 import MessageBubble from './MessageBubble';
@@ -28,7 +28,7 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
       setNewMessage(prefillPrompt);
       if (onClearPrefill) onClearPrefill();
     }
-  }, [prefillPrompt]);
+  }, [prefillPrompt, onClearPrefill]);
   const [isTyping, setIsTyping] = useState(false);
   const [isCodeModalOpen, setIsCodeModalOpen] = useState(false);
   const [isWhiteboardModalOpen, setIsWhiteboardModalOpen] = useState(false);
@@ -63,7 +63,7 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
           socket.emit('join_chat', activeChat._id);
           socket.emit('mark_message_read', { chatId: activeChat._id, userId: user._id });
         }
-      } catch (err) {
+      } catch {
         if (!cancelled) setMessageLoadError('Could not load messages. Please try again.');
       } finally {
         if (!cancelled) setMessagesLoading(false);

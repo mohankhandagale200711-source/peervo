@@ -1,4 +1,4 @@
-import React, { useState, useContext } from 'react';
+import { useState, useContext } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import NotificationBell from './NotificationBell';
@@ -14,7 +14,6 @@ import {
   Sparkles,
   Menu,
   X,
-  User as UserIcon,
   Bot,
   ShieldCheck,
 } from 'lucide-react';

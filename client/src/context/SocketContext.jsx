@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
 import { AuthContext } from './AuthContext';
 import API from '../services/api';
@@ -7,15 +7,14 @@ export const SocketContext = createContext();
 
 export const SocketProvider = ({ children }) => {
   const { user } = useContext(AuthContext);
+  const userId = user?._id;
   const [socket, setSocket] = useState(null);
   const [onlineUsers, setOnlineUsers] = useState([]);
 
   useEffect(() => {
-    if (!user) {
-      if (socket) {
-        socket.disconnect();
-        setSocket(null);
-      }
+    if (!userId) {
+      setSocket(null);
+      setOnlineUsers([]);
       return;
     }
 
@@ -64,7 +63,7 @@ export const SocketProvider = ({ children }) => {
     return () => {
       newSocket.disconnect();
     };
-  }, [user?._id]);
+  }, [userId]);
 
   return (
     <SocketContext.Provider value={{ socket, onlineUsers }}>

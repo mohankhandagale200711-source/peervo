@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext } from 'react';
+import { useState, useEffect, useContext, useMemo } from 'react';
 import { SocketContext } from '../context/SocketContext';
 import { AuthContext } from '../context/AuthContext';
 import API from '../services/api';
@@ -16,7 +16,7 @@ export default function CodePlaygroundModal({ activeChat, isOpen, onClose }) {
   const [isRunning, setIsRunning] = useState(false);
 
   // Starter code templates for 8 languages
-  const codeTemplates = {
+  const codeTemplates = useMemo(() => ({
     javascript: `// Peervo Live Code Playground — JavaScript (Node.js)
 function calculateFibonacci(n) {
   if (n <= 1) return n;
@@ -103,13 +103,11 @@ echo "Student: " . $student . "\n";
 echo "Primary Tech: " . implode(", ", $skills);
 ?>
 `,
-  };
+  }), []);
 
   useEffect(() => {
-    if (codeTemplates[language] && !code) {
-      setCode(codeTemplates[language]);
-    }
-  }, [language]);
+    setCode((current) => current || codeTemplates[language] || '');
+  }, [language, codeTemplates]);
 
   useEffect(() => {
     if (!socket || !activeChat) return;

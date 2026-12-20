@@ -63,9 +63,9 @@ const socketHandler = (io) => {
         data = { signal: signalData, from: userId, name: socket.user.name, chatId };
       } else if (event === 'answer_call' || event === 'answer_call_audio') {
         eventName = audio ? 'call_accepted_audio' : 'call_accepted';
-        data = signal;
+        data = signal ? { ...signal, chatId } : null;
       } else if (event === 'ice_candidate' || event === 'ice_candidate_audio') {
-        data = candidate;
+        data = candidate ? { ...candidate, chatId } : null;
       } else {
         eventName = audio ? 'call_ended_audio' : 'call_ended';
         data = { chatId };

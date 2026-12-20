@@ -1,10 +1,10 @@
-import React, { useState, useEffect, useContext, useRef } from 'react';
+import { useState, useEffect, useContext, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import API from '../services/api';
 import ChatWindow from '../components/ChatWindow';
 import { AuthContext } from '../context/AuthContext';
 import { SocketContext } from '../context/SocketContext';
-import { MessageSquare, Users, Plus, X, Search } from 'lucide-react';
+import { MessageSquare, Users, X, Search } from 'lucide-react';
 import { getMediaUrl } from '../utils/urlHelper';
 import { useToast } from '../context/ToastContext';
 
@@ -12,6 +12,7 @@ export default function Chat() {
   const { user } = useContext(AuthContext);
   const { socket, onlineUsers } = useContext(SocketContext);
   const location = useLocation();
+  const selectedChatId = location.state?.selectedChatId;
   const navigate = useNavigate();
   const { notify } = useToast();
 
@@ -95,14 +96,14 @@ export default function Chat() {
 
   useEffect(() => {
     if (handledNavigation.current === location.key) return;
-    const id = location.state?.selectedChatId;
+    const id = selectedChatId;
     const selected = id && chats.find((chat) => chat._id?.toString() === id.toString());
     if (selected) {
       handledNavigation.current = location.key;
       setActiveChat(selected);
       setShowMobileChatWindow(true);
     }
-  }, [location.key, chats]);
+  }, [location.key, selectedChatId, chats]);
 
   useEffect(() => {
     if (!socket) return;
@@ -158,7 +159,7 @@ export default function Chat() {
       const res = await API.get('/users/search');
       setAllUsers(res.data.filter((u) => u._id?.toString() !== user?._id?.toString()));
       setShowGroupModal(true);
-    } catch (err) {
+    } catch {
       notify('Could not load students for the group. Please try again.', 'error');
     }
   };

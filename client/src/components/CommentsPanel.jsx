@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState } from 'react';
+import { Fragment, useContext, useEffect, useState } from 'react';
 import { AuthContext } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import API from '../services/api';
@@ -74,7 +74,7 @@ export default function CommentsPanel({ type, itemId }) {
     <h4 className="font-bold text-white">Discussion</h4>
     {loading ? <p className="text-xs text-slate-400">Loading comments…</p> : error ? <p role="alert" className="text-xs text-rose-300">{error} <button onClick={() => setLoadAttempt((n) => n + 1)} className="underline">Retry</button></p> :
       comments.length === 0 ? <p className="text-xs text-slate-400">Be the first to comment.</p> : comments.filter((c) => !c.parentId).map((root) =>
-        <React.Fragment key={root._id}>{renderComment(root)}{comments.filter((c) => c.parentId === root._id).map((c) => renderComment(c, true))}</React.Fragment>)}
+        <Fragment key={root._id}>{renderComment(root)}{comments.filter((c) => c.parentId === root._id).map((c) => renderComment(c, true))}</Fragment>)}
     {user && !loading && !error && <form onSubmit={submit} className="space-y-2">
       {(replyTo || editing) && <div className="text-xs text-indigo-300">{editing ? 'Editing comment' : 'Replying to comment'} <button type="button" onClick={reset} className="underline">Cancel</button></div>}
       <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} placeholder="Write a comment…" required className="w-full rounded-xl bg-slate-800 p-3 text-sm text-white" />

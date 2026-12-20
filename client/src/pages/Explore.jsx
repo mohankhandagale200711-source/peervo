@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext } from 'react';
+import { useState, useEffect, useContext } from 'react';
 import API from '../services/api';
 import { useDebouncedValue, usePagedResults } from '../hooks/usePagedResults';
 import { useCampusStats } from '../hooks/useCampusStats';
@@ -33,7 +33,7 @@ export default function Explore() {
     const controller = new AbortController();
     API.get('/notes/search', { params: { sort: 'trending', page: 1, limit: 3 }, signal: controller.signal })
       .then(({ data }) => setPreviewNotes(data.items || []))
-      .catch(() => {});
+      .catch(() => undefined);
     return () => controller.abort();
   }, []);
 
@@ -72,7 +72,7 @@ export default function Explore() {
         );
         setBookmarkedIds(ids);
       })
-      .catch(() => {});
+      .catch(() => undefined);
   }, [user]);
 
   const clearSharedProject = () => {

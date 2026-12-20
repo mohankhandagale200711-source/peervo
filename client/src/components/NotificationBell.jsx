@@ -1,5 +1,5 @@
-import React, { useState, useContext, useRef, useEffect } from 'react';
-import { Bell, Star, MessageSquare, CheckCheck, FileText, FolderGit2 } from 'lucide-react';
+import { useState, useContext, useRef, useEffect } from 'react';
+import { Bell, Star, MessageSquare, CheckCheck, FileText } from 'lucide-react';
 import { NotificationContext } from '../context/NotificationContext';
 import { useNavigate } from 'react-router-dom';
 import { getMediaUrl } from '../utils/urlHelper';
