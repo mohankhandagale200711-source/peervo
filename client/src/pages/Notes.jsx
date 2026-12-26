@@ -129,85 +129,95 @@ export default function Notes() {
   return (
     <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-6 sm:space-y-8">
       {/* Hero Banner */}
-      <section className="relative rounded-3xl p-6 sm:p-10 lg:p-12 overflow-hidden border border-line bg-gradient-to-br from-indigo-950/75 via-surface/95 to-purple-950/70 shadow-2xl">
+      <section className="relative rounded-3xl overflow-hidden border border-line bg-gradient-to-br from-white via-surface to-primary-soft shadow-2xl">
+        {/* Crisp top brand accent line */}
+        <div className="h-1.5 w-full bg-gradient-to-r from-primary-strong via-primary to-cyan-500" />
         {/* Subtle decorative background */}
-        <div className="absolute -top-24 -right-24 w-96 h-96 bg-indigo-500/15 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -top-24 -right-24 w-96 h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute -bottom-24 -left-16 w-80 h-80 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(148,163,184,0.06)_1px,transparent_1px),linear-gradient(to_bottom,rgba(148,163,184,0.06)_1px,transparent_1px)] bg-[size:3rem_3rem] [mask-image:radial-gradient(ellipse_75%_65%_at_50%_0%,#000_70%,transparent_100%)] pointer-events-none" />
+        <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(36,89,166,0.045)_1px,transparent_1px),linear-gradient(to_bottom,rgba(36,89,166,0.045)_1px,transparent_1px)] bg-[size:2.75rem_2.75rem] [mask-image:radial-gradient(ellipse_80%_75%_at_50%_0%,#000_65%,transparent_100%)] pointer-events-none" />
 
-        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        <div className="relative z-10 p-6 sm:p-10 lg:p-12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           {/* Copy & Actions */}
           <div className="lg:col-span-7 space-y-5">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-200 text-[11px] font-bold uppercase tracking-wider">
-              <Sparkles className="w-3.5 h-3.5 text-indigo-300" />
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-primary-soft border border-primary/25 text-primary-strong text-[11px] font-extrabold uppercase tracking-wider shadow-sm">
+              <Sparkles className="w-3.5 h-3.5 text-primary" />
               <span>Academic Knowledge Library</span>
             </div>
 
-            <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-white leading-[1.12]">
+            <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-ink leading-[1.12]">
               Course Notes &{' '}
-              <span className="bg-gradient-to-r from-cyan-300 via-indigo-300 to-purple-300 bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-primary-strong via-primary to-cyan-600 bg-clip-text text-transparent">
                 Exam Guides
               </span>
             </h1>
 
-            <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-xl">
+            <p className="text-sm sm:text-base text-muted leading-relaxed max-w-xl">
               Discover peer-shared lecture PDFs, revision sheets, and study documents organized by subject. Read instantly in browser or download for offline prep.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <Link
                 to="/upload-note"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-bold text-sm shadow-lg shadow-indigo-600/30 transition-all hover:-translate-y-0.5"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-primary hover:bg-primary-strong text-on-primary font-bold text-sm shadow-lg transition-all hover:-translate-y-0.5"
               >
                 <Upload className="w-4 h-4" />
                 <span>Upload Study Material</span>
               </Link>
               <Link
                 to="/bookmarks"
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-slate-100 font-semibold text-sm backdrop-blur transition"
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-white hover:bg-panel border border-line text-ink font-bold text-sm shadow-sm transition"
               >
-                <Bookmark className="w-4 h-4 text-indigo-300" />
+                <Bookmark className="w-4 h-4 text-primary" />
                 <span>Saved Notes</span>
               </Link>
             </div>
           </div>
 
           {/* Live Library Snapshot */}
-          <div className="lg:col-span-5 grid grid-cols-2 gap-3 sm:gap-4">
-            <div className="rounded-2xl border border-white/10 bg-slate-950/45 backdrop-blur-xl p-4 sm:p-5">
-              <div className="flex items-center justify-between text-indigo-300 mb-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Resources</span>
-                <FileText className="w-4 h-4" />
+          <div className="lg:col-span-5 grid grid-cols-2 gap-3.5 sm:gap-4">
+            <div className="rounded-2xl border border-line bg-white/95 backdrop-blur p-4 sm:p-5 shadow-sm hover:shadow-lg hover:border-primary/40 transition">
+              <div className="flex items-center justify-between mb-3">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-muted">Resources</span>
+                <span className="w-8 h-8 rounded-xl bg-indigo-50 border border-indigo-200/70 text-primary flex items-center justify-center">
+                  <FileText className="w-4 h-4" />
+                </span>
               </div>
-              <p className="text-2xl sm:text-3xl font-black text-white">{liveStats.count}</p>
-              <p className="text-[11px] text-slate-400 mt-1">Loaded study notes</p>
+              <p className="text-2xl sm:text-3xl font-black text-ink tracking-tight">{liveStats.count}</p>
+              <p className="text-[11px] text-muted mt-1">Loaded study notes</p>
             </div>
 
-            <div className="rounded-2xl border border-white/10 bg-slate-950/45 backdrop-blur-xl p-4 sm:p-5">
-              <div className="flex items-center justify-between text-cyan-300 mb-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Subjects</span>
-                <Layers className="w-4 h-4" />
+            <div className="rounded-2xl border border-line bg-white/95 backdrop-blur p-4 sm:p-5 shadow-sm hover:shadow-lg hover:border-cyan-400/50 transition">
+              <div className="flex items-center justify-between mb-3">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-muted">Subjects</span>
+                <span className="w-8 h-8 rounded-xl bg-cyan-50 border border-cyan-200/80 text-cyan-600 flex items-center justify-center">
+                  <Layers className="w-4 h-4" />
+                </span>
               </div>
-              <p className="text-2xl sm:text-3xl font-black text-white">{liveStats.courses}</p>
-              <p className="text-[11px] text-slate-400 mt-1">Active course topics</p>
+              <p className="text-2xl sm:text-3xl font-black text-ink tracking-tight">{liveStats.courses}</p>
+              <p className="text-[11px] text-muted mt-1">Active course topics</p>
             </div>
 
-            <div className="rounded-2xl border border-white/10 bg-slate-950/45 backdrop-blur-xl p-4 sm:p-5">
-              <div className="flex items-center justify-between text-emerald-300 mb-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Downloads</span>
-                <Download className="w-4 h-4" />
+            <div className="rounded-2xl border border-line bg-white/95 backdrop-blur p-4 sm:p-5 shadow-sm hover:shadow-lg hover:border-emerald-400/50 transition">
+              <div className="flex items-center justify-between mb-3">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-muted">Downloads</span>
+                <span className="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-600 flex items-center justify-center">
+                  <Download className="w-4 h-4" />
+                </span>
               </div>
-              <p className="text-2xl sm:text-3xl font-black text-white">{liveStats.downloads}</p>
-              <p className="text-[11px] text-slate-400 mt-1">Total copies saved</p>
+              <p className="text-2xl sm:text-3xl font-black text-ink tracking-tight">{liveStats.downloads}</p>
+              <p className="text-[11px] text-muted mt-1">Total copies saved</p>
             </div>
 
-            <div className="rounded-2xl border border-white/10 bg-slate-950/45 backdrop-blur-xl p-4 sm:p-5">
-              <div className="flex items-center justify-between text-amber-300 mb-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Stars</span>
-                <Star className="w-4 h-4" />
+            <div className="rounded-2xl border border-line bg-white/95 backdrop-blur p-4 sm:p-5 shadow-sm hover:shadow-lg hover:border-amber-400/60 transition">
+              <div className="flex items-center justify-between mb-3">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-muted">Stars</span>
+                <span className="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200/90 text-amber-600 flex items-center justify-center">
+                  <Star className="w-4 h-4" />
+                </span>
               </div>
-              <p className="text-2xl sm:text-3xl font-black text-white">{liveStats.stars}</p>
-              <p className="text-[11px] text-slate-400 mt-1">Peer endorsements</p>
+              <p className="text-2xl sm:text-3xl font-black text-ink tracking-tight">{liveStats.stars}</p>
+              <p className="text-[11px] text-muted mt-1">Peer endorsements</p>
             </div>
           </div>
         </div>
