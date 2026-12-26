@@ -17,6 +17,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import PeervoMark from '../components/PeervoMark';
+import { isValidEmail, validateRequiredText } from '../utils/validation';
 
 export default function Register() {
   const { sendOtp, verifyOtpAndRegister } = useContext(AuthContext);
@@ -61,6 +62,15 @@ export default function Register() {
     setError('');
     setSuccessMsg('');
 
+    const nameError = validateRequiredText(formData.name, 'Full name', 80);
+    if (nameError) {
+      setError(nameError);
+      return;
+    }
+    if (!isValidEmail(formData.email)) {
+      setError('Please enter a valid email address.');
+      return;
+    }
     if (formData.password !== formData.confirmPassword) {
       setError('Password and Confirm Password do not match.');
       return;
@@ -124,7 +134,7 @@ export default function Register() {
   // Step 2: Verify OTP and Register Account
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
-    if (!otp || otp.trim().length < 6) {
+    if (!/^\d{6}$/.test(otp.trim())) {
       return setError('Please enter the full 6-digit verification code.');
     }
 

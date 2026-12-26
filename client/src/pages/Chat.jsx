@@ -7,6 +7,7 @@ import { SocketContext } from '../context/SocketContext';
 import { MessageSquare, Users, X, Search, Sparkles, Plus } from 'lucide-react';
 import { getMediaUrl } from '../utils/urlHelper';
 import { useToast } from '../context/ToastContext';
+import { validateRequiredText } from '../utils/validation';
 
 export default function Chat() {
   const { user } = useContext(AuthContext);
@@ -166,7 +167,9 @@ export default function Chat() {
 
   const handleCreateGroup = async (e) => {
     e.preventDefault();
-    if (!groupName || selectedUserIds.length < 1) return;
+    const nameError = validateRequiredText(groupName, 'Group name', 100);
+    if (nameError) return notify(nameError, 'error');
+    if (selectedUserIds.length < 1) return notify('Select at least one teammate.', 'error');
 
     try {
       const res = await API.post('/chat/group', {

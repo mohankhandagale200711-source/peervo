@@ -3,6 +3,7 @@ import { AuthContext } from '../context/AuthContext';
 import { useNavigate, Link } from 'react-router-dom';
 import { Mail, Lock, ArrowRight, AlertCircle, CheckCircle2, Users, GraduationCap, ShieldCheck } from 'lucide-react';
 import PeervoMark from '../components/PeervoMark';
+import { isValidEmail, validateRequiredText } from '../utils/validation';
 
 export default function Login() {
   const { login } = useContext(AuthContext);
@@ -17,6 +18,17 @@ export default function Login() {
     e.preventDefault();
     setError('');
     setSubmitting(true);
+    if (!isValidEmail(email)) {
+      setSubmitting(false);
+      setError('Please enter a valid email address.');
+      return;
+    }
+    const passwordError = validateRequiredText(password, 'Password', 128);
+    if (passwordError) {
+      setSubmitting(false);
+      setError(passwordError);
+      return;
+    }
     try {
       const signedInUser = await login(email, password, portal);
       navigate(portal === 'admin' || signedInUser.isAdmin ? '/admin' : '/dashboard');

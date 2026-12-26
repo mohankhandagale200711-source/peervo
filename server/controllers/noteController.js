@@ -20,6 +20,12 @@ const createNote = async (req, res) => {
     if (!title || !course) {
       return res.status(400).json({ message: 'Title and course name are required' });
     }
+    if (String(title).trim().length > 160) {
+      return res.status(400).json({ message: 'Note title must be 160 characters or fewer' });
+    }
+    if (String(course).trim().length > 120) {
+      return res.status(400).json({ message: 'Course name must be 120 characters or fewer' });
+    }
 
     if (!req.file && !req.body.fileUrl) {
       return res.status(400).json({ message: 'Note document file is required' });

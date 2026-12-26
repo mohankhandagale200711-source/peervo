@@ -4,6 +4,7 @@ import { useToast } from '../context/ToastContext';
 
 import { useNavigate } from 'react-router-dom';
 import { UploadCloud, BookOpen, Tag, FileText, ArrowRight } from 'lucide-react';
+import { validateFile, validateRequiredText } from '../utils/validation';
 
 export default function UploadNote() {
   const { notify } = useToast();
@@ -18,10 +19,15 @@ export default function UploadNote() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!file) {
-      setError('Please select a PDF, DOC, or Image file to upload');
-      return;
-    }
+    const titleError = validateRequiredText(title, 'Note title', 160);
+    if (titleError) return setError(titleError);
+    const courseError = validateRequiredText(course, 'Course name', 120);
+    if (courseError) return setError(courseError);
+    const fileError = validateFile(file, {
+      maxBytes: 20 * 1024 * 1024,
+      allowedExtensions: ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'png', 'jpg', 'jpeg', 'webp'],
+    });
+    if (fileError) return setError(fileError);
 
     setError('');
     setUploading(true);

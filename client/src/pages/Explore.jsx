@@ -9,6 +9,7 @@ import ExploreHero from '../components/ExploreHero';
 import { AuthContext } from '../context/AuthContext';
 import { Search, Flame, Users, FolderGit2, X, SlidersHorizontal, SearchX } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
+import { isValidHttpUrl, validateFile, validateRequiredText } from '../utils/validation';
 
 export default function Explore() {
   const { user } = useContext(AuthContext);
@@ -80,6 +81,19 @@ export default function Explore() {
   const handleCreateProject = async (e) => {
     e.preventDefault();
     setModalError('');
+    const titleError = validateRequiredText(newProject.title, 'Project title', 160);
+    if (titleError) return setModalError(titleError);
+    const descriptionError = validateRequiredText(newProject.description, 'Description', 3000);
+    if (descriptionError) return setModalError(descriptionError);
+    if (!isValidHttpUrl(newProject.githubLink)) return setModalError('GitHub link must start with http:// or https://.');
+    if (!isValidHttpUrl(newProject.liveLink)) return setModalError('Live demo link must start with http:// or https://.');
+    if (screenshotFile) {
+      const fileError = validateFile(screenshotFile, {
+        maxBytes: 10 * 1024 * 1024,
+        allowedExtensions: ['png', 'jpg', 'jpeg', 'webp'],
+      });
+      if (fileError) return setModalError(fileError);
+    }
     setModalSubmitting(true);
     try {
       const formData = new FormData();

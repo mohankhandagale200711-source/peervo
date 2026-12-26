@@ -113,6 +113,9 @@ const verifyOtpAndRegister = async (req, res) => {
     if (!name || !email || !password || !otp) {
       return res.status(400).json({ message: 'Name, email, password, and 6-digit verification code are required' });
     }
+    if (String(name).trim().length > 80) {
+      return res.status(400).json({ message: 'Name must be 80 characters or fewer' });
+    }
 
     if (typeof confirmPassword !== 'string' || password !== confirmPassword) {
       return res.status(400).json({ message: 'Password and Confirm Password do not match' });

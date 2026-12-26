@@ -54,6 +54,18 @@ const updateProfile = async (req, res) => {
     const previousProfilePic = user.profilePic;
 
     const { name, bio, skills, education } = req.body;
+    if (name !== undefined) {
+      const cleanName = String(name).trim();
+      if (!cleanName || cleanName.length > 80) {
+        return res.status(400).json({ message: 'Name is required and must be 80 characters or fewer' });
+      }
+    }
+    if (bio !== undefined && String(bio).length > 1000) {
+      return res.status(400).json({ message: 'Bio must be 1000 characters or fewer' });
+    }
+    if (education !== undefined && String(education).length > 200) {
+      return res.status(400).json({ message: 'Education must be 200 characters or fewer' });
+    }
 
     if (name) user.name = name;
     if (bio !== undefined) user.bio = bio;

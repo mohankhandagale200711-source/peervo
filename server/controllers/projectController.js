@@ -17,6 +17,12 @@ const createProject = async (req, res) => {
     if (!title || !description) {
       return res.status(400).json({ message: 'Title and description are required' });
     }
+    if (String(title).trim().length > 160) {
+      return res.status(400).json({ message: 'Project title must be 160 characters or fewer' });
+    }
+    if (String(description).trim().length > 3000) {
+      return res.status(400).json({ message: 'Description must be 3000 characters or fewer' });
+    }
 
     const safeGithubLink = githubLink ? sanitizeUrl(githubLink) : '';
     const safeLiveLink = liveLink ? sanitizeUrl(liveLink) : '';

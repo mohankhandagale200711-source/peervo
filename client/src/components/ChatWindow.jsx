@@ -469,6 +469,7 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
         <div className="flex-1 flex items-center bg-surface border border-line rounded-2xl focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 transition px-1">
           <input
             type="text"
+            maxLength={10000}
             value={newMessage}
             onChange={handleInputChange}
             placeholder={isAiChat ? 'Ask Peervo AI anything…' : 'Write a message…'}

@@ -7,6 +7,7 @@ import ProjectCard from '../components/ProjectCard';
 import NoteCard from '../components/NoteCard';
 import { AuthContext } from '../context/AuthContext';
 import { FolderGit2, FileText, X, Save } from 'lucide-react';
+import { validateFile, validateRequiredText } from '../utils/validation';
 
 export default function Profile() {
   const { notify } = useToast();
@@ -83,6 +84,18 @@ export default function Profile() {
   const handleUpdateProfile = async (e) => {
     e.preventDefault();
     setProfileError('');
+    const nameError = validateRequiredText(editForm.name, 'Full name', 80);
+    if (nameError) return setProfileError(nameError);
+    if (String(editForm.bio || '').trim().length > 1000) return setProfileError('Bio must be 1000 characters or fewer.');
+    if (String(editForm.education || '').trim().length > 200) return setProfileError('Education must be 200 characters or fewer.');
+    if (String(editForm.skills || '').trim().length > 300) return setProfileError('Skills must be 300 characters or fewer.');
+    if (avatarFile) {
+      const fileError = validateFile(avatarFile, {
+        maxBytes: 5 * 1024 * 1024,
+        allowedExtensions: ['png', 'jpg', 'jpeg', 'webp'],
+      });
+      if (fileError) return setProfileError(fileError);
+    }
     setSaving(true);
     try {
       const formData = new FormData();
