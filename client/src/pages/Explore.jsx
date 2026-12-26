@@ -5,9 +5,10 @@ import { useCampusStats } from '../hooks/useCampusStats';
 import { useToast } from '../context/ToastContext';
 import ProjectCard from '../components/ProjectCard';
 import ProfileCard from '../components/ProfileCard';
+import ExploreHero from '../components/ExploreHero';
 import { AuthContext } from '../context/AuthContext';
-import { Search, Plus, Flame, Sparkles, Users, FolderGit2, X, Bot, ArrowRight, ShieldCheck } from 'lucide-react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Search, Flame, Users, FolderGit2, X, SlidersHorizontal, SearchX } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 
 export default function Explore() {
   const { user } = useContext(AuthContext);
@@ -28,14 +29,6 @@ export default function Explore() {
   const { items, loading, error: loadError, hasMore, loadingMore, loadMore, retry } = results;
   const projects = activeTab === 'projects' ? items : [];
   const students = activeTab === 'students' ? items : [];
-  const [previewNotes, setPreviewNotes] = useState([]);
-  useEffect(() => {
-    const controller = new AbortController();
-    API.get('/notes/search', { params: { sort: 'trending', page: 1, limit: 3 }, signal: controller.signal })
-      .then(({ data }) => setPreviewNotes(data.items || []))
-      .catch(() => undefined);
-    return () => controller.abort();
-  }, []);
 
   // New Project Modal state
   const [showProjectModal, setShowProjectModal] = useState(false);
@@ -130,236 +123,91 @@ export default function Explore() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-5 sm:space-y-8 text-ink">
-      {/* Showcase header */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Bento Card 1: Verified Engineering Portfolio & Project Widgets (8 cols) */}
-        <div className="lg:col-span-8 rounded-3xl p-6 sm:p-10 relative overflow-hidden border border-line bg-surface shadow-lg flex flex-col justify-between group hover:border-primary/30 transition duration-300">
-          <div className="absolute top-0 right-0 w-80 h-80 bg-gradient-to-bl from-primary/[0.06] to-transparent rounded-bl-full pointer-events-none" />
+    <div className="mx-auto max-w-[1600px] space-y-6 px-4 py-6 text-ink sm:px-6 sm:py-8 lg:px-8 xl:px-10">
+      <ExploreHero canShare={Boolean(user)} onShare={() => setShowProjectModal(true)} />
 
-          <div className="relative z-10">
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-primary-strong text-xs font-bold tracking-wide">
-                <Sparkles className="w-3.5 h-3.5 text-primary-strong fill-cyan-400/20" />
-                <span>VERIFIED ENGINEERING PORTFOLIO</span>
-              </div>
-              <span className="text-[11px] font-mono text-muted flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-primary-strong" />
-                Campus showcase
-              </span>
-            </div>
-
-            <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-ink leading-tight mb-3">
-              Showcase. Collaborate.{' '}
-              <span className="bg-gradient-to-r from-primary-strong to-primary bg-clip-text text-transparent">
-                Elevate Engineering.
-              </span>
-            </h1>
-
-            <p className="text-xs sm:text-sm text-ink leading-relaxed mb-6 max-w-2xl font-normal">
-              Explore peer project showcases with dynamic project widgets, read categorized markdown study notes, and collaborate with scholars and 24/7 AI copilots.
-            </p>
-
-            <div className="flex flex-wrap items-center gap-3">
-              {user && (
-                <button
-                  onClick={() => setShowProjectModal(true)}
-                  className="flex items-center gap-2 px-6 py-3 rounded-2xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-on-primary font-black text-xs sm:text-sm shadow-xl shadow-cyan-500/25 transition transform hover:-translate-y-0.5"
-                >
-                  <Plus className="w-4 h-4 stroke-[3]" /> Showcase Your Project
-                </button>
-              )}
-
-              <Link
-                to="/chat"
-                className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-ink/[0.04] hover:bg-ink/[0.08] text-ink border border-ink/[0.08] font-bold text-xs sm:text-sm transition"
-              >
-                <Bot className="w-4 h-4 text-primary-strong" /> Chat with Peervo AI
-              </Link>
-            </div>
-          </div>
-
-          {/* Stats Bar */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 pt-6 mt-6 border-t border-ink/[0.07] relative z-10">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-primary-strong">
-                <FolderGit2 className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="text-base font-extrabold text-ink">{stats?.projects ?? '—'} Projects</p>
-                <p className="text-[11px] text-muted">Student Repositories</p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-purple-500/10 border border-purple-500/30 flex items-center justify-center text-primary-strong">
-                <Users className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="text-base font-extrabold text-ink">{stats?.students ?? '—'} Students</p>
-                <p className="text-[11px] text-muted">Active Peer Network</p>
-              </div>
-            </div>
-
-            <div className="hidden sm:flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
-                <ShieldCheck className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="text-base font-extrabold text-ink">Cloud Synced</p>
-                <p className="text-[11px] text-muted">Real-Time Messaging</p>
-              </div>
-            </div>
-          </div>
+      <section aria-label="Explore controls" className="flex flex-col gap-3 rounded-2xl border border-[#B5CDE9] bg-[#E4F0FF] p-2 shadow-[0_3px_10px_rgba(40,86,146,0.05)] lg:flex-row lg:items-center lg:justify-between">
+        <div className="inline-flex w-fit items-center gap-1 rounded-xl bg-[#D4E5FA] p-1">
+          {[
+            { key: 'projects', label: 'Projects', icon: FolderGit2 },
+            { key: 'students', label: 'Students', icon: Users },
+          ].map(({ key, label, icon: Icon }) => (
+            <button key={key} aria-pressed={activeTab === key}
+              onClick={() => { if (key !== activeTab) { clearSharedProject(); setSearchQuery(''); } setActiveTab(key); }}
+              className={'inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ' +
+                (activeTab === key ? 'bg-[#F8FBFF] text-primary-strong shadow-sm' : 'text-muted hover:bg-surface hover:text-ink')}>
+              <Icon className="h-4 w-4" /> {label}
+              {stats?.[key] != null && <span className={'rounded-full px-2 py-0.5 text-xs ' + (activeTab === key ? 'bg-primary-soft text-primary-strong' : 'bg-panel/70 text-muted')}>{stats[key].toLocaleString()}</span>}
+            </button>
+          ))}
         </div>
-
-        {/* Bento Card 2: Categorized Study Notes & Academic Mesh (4 cols) */}
-        <div className="lg:col-span-4 rounded-3xl p-6 sm:p-7 border border-purple-500/20 bg-gradient-to-b from-purple-950/20 via-surface/40 to-canvas/60 backdrop-blur-2xl shadow-2xl flex flex-col justify-between group hover:border-purple-500/40 transition duration-500 relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-48 h-48 bg-purple-500/10 rounded-full blur-3xl pointer-events-none" />
-
-          <div>
-            <div className="flex items-center justify-between gap-2 mb-4">
-              <span className="text-[11px] font-mono px-2.5 py-1 rounded-full bg-purple-500/10 text-primary-strong border border-purple-500/30 font-semibold">
-                ACADEMIC STUDY NOTES
-              </span>
-              <Link to="/notes" className="text-xs font-bold text-primary-strong hover:underline flex items-center gap-1">
-                View All <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-
-            <h3 className="text-lg font-black text-ink tracking-tight mb-1.5">
-              Categorized Markdown Hub
-            </h3>
-            <p className="text-xs text-muted leading-relaxed mb-4">
-              Instant access to peer-curated computer science, engineering, and mathematics lecture notes.
-            </p>
-
-            <div className="space-y-2 mb-4">
-              {previewNotes.map((item) => (
-                <Link
-                  key={item._id}
-                  to={`/notes?note=${item._id}`}
-                  className="p-2.5 rounded-xl bg-canvas/60 hover:bg-purple-950/30 border border-ink/[0.06] hover:border-purple-500/30 transition flex items-center justify-between text-xs group/item"
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-[10px] font-mono font-bold text-primary-strong bg-cyan-500/10 px-1.5 py-0.5 rounded">
-                      {item.course}
-                    </span>
-                    <span className="text-ink truncate group-hover/item:text-primary-strong">
-                      {item.title}
-                    </span>
-                  </div>
-                  <span className="text-[11px] text-amber-700 font-mono flex items-center gap-0.5 flex-shrink-0">
-                    ★ {item.likedBy?.length || 0}
-                  </span>
-                </Link>
-              ))}
-            </div>
-          </div>
-
-          <Link
-            to="/upload-note"
-            className="w-full py-2.5 rounded-xl bg-purple-600/20 hover:bg-purple-600 text-primary-strong hover:text-white font-bold text-xs flex items-center justify-center gap-1.5 border border-purple-500/30 transition"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Contribute Markdown Note</span>
-          </Link>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center lg:w-[48%]">
+          <label className="relative block min-w-0 flex-1">
+            <span className="sr-only">{activeTab === 'projects' ? 'Search projects' : 'Search students'}</span>
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+            <input type="search" value={searchQuery}
+              onChange={(event) => { clearSharedProject(); setSearchQuery(event.target.value); }}
+              placeholder={activeTab === 'projects' ? 'Search projects by title or technology' : 'Search students by name or skill'}
+              className="w-full rounded-xl border border-[#B6CDE9] bg-[#F6FAFF] py-2.5 pl-10 pr-4 text-sm text-ink outline-none transition placeholder:text-[#60738E] focus:border-primary focus:ring-2 focus:ring-primary/20" />
+          </label>
+          {activeTab === 'projects' && <button onClick={() => setSortByTrending(!sortByTrending)} aria-pressed={sortByTrending}
+            className={'inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition ' +
+              (sortByTrending ? 'border-primary/30 bg-primary text-on-primary' : 'border-[#B6CDE9] bg-[#F0F7FF] text-primary-strong hover:bg-[#D4E5FA]')}>
+            <Flame className="h-4 w-4" /> Trending
+          </button>}
         </div>
+      </section>
+
+      <div id="explore-results" className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="text-2xl font-bold tracking-tight text-ink">{activeTab === 'projects' ? (sortByTrending && !single ? 'Trending projects' : 'Community projects') : 'Student directory'}</h2>
+          {!loading && !loadError && <p className="mt-1 text-sm text-muted">{items.length} {activeTab === 'projects' ? 'projects' : 'students'} shown</p>}
+        </div>
+        {sharedProjectId && activeTab === 'projects' && <button onClick={clearSharedProject}
+          className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm font-semibold text-primary-strong">
+          <SlidersHorizontal className="h-4 w-4" /> Show all projects
+        </button>}
       </div>
 
-      {/* Filter Controls Bar */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-surface/80 border border-line/80 p-3 rounded-2xl shadow-xl backdrop-blur-xl">
-        {/* Tabs */}
-        <div className="flex items-center gap-1 w-full sm:w-auto bg-canvas/80 p-1 rounded-xl border border-line/80">
-          <button
-            onClick={() => setActiveTab('projects')}
-            className={`flex items-center gap-2 px-5 py-2 rounded-lg text-xs font-extrabold transition ${
-              activeTab === 'projects'
-                ? 'bg-gradient-to-r from-indigo-600 to-indigo-500 text-white shadow-lg'
-                : 'text-muted hover:text-ink'
-            }`}
-          >
-            <FolderGit2 className="w-4 h-4" /> Projects Showcase
-          </button>
-          <button
-            onClick={() => { clearSharedProject(); setActiveTab('students'); }}
-            className={`flex items-center gap-2 px-5 py-2 rounded-lg text-xs font-extrabold transition ${
-              activeTab === 'students'
-                ? 'bg-gradient-to-r from-indigo-600 to-indigo-500 text-white shadow-lg'
-                : 'text-muted hover:text-ink'
-            }`}
-          >
-            <Users className="w-4 h-4" /> Student Directory
-          </button>
-        </div>
-
-        {/* Search Bar */}
-        <div className="relative w-full sm:w-80">
-          <Search className="w-4 h-4 text-muted absolute left-3.5 top-3" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => { clearSharedProject(); setSearchQuery(e.target.value); }}
-            placeholder={activeTab === 'projects' ? 'Search title, tech stack...' : 'Search name, skills...'}
-            className="w-full pl-10 pr-4 py-2.5 bg-panel/80 border border-line/80 rounded-xl text-ink text-xs focus:outline-none focus:border-indigo-500 transition"
-          />
-        </div>
-
-        {/* Trending Filter */}
-        {activeTab === 'projects' && (
-          <button
-            onClick={() => setSortByTrending(!sortByTrending)}
-            className={`flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold transition border ${
-              sortByTrending
-                ? 'bg-amber-500/20 text-amber-700 border-amber-500/40 shadow-lg shadow-amber-500/10'
-                : 'bg-panel/60 text-muted border-line/60 hover:text-ink'
-            }`}
-          >
-            <Flame className={`w-4 h-4 ${sortByTrending ? 'text-amber-700 fill-amber-400 animate-pulse' : ''}`} />
-            <span>Trending</span>
-          </button>
-        )}
-      </div>
-
-      {sharedProjectId && activeTab === 'projects' && (
-        <button onClick={clearSharedProject} className="text-sm text-primary-strong hover:underline">Show all projects</button>
-      )}
-      {/* Grid Display */}
-      {loading && <div className="py-20 text-center text-muted">Loading showcase items…</div>}
-      {!loading && loadError && items.length === 0 && <div role="alert" className="py-12 text-center text-rose-600">
-        <p>{loadError}</p><button onClick={retry} className="mt-3 underline">Try again</button>
+      {loading && <div role="status" className="rounded-2xl border border-line bg-surface p-10 text-center text-sm text-muted">Loading {activeTab}…</div>}
+      {!loading && loadError && items.length === 0 && <div role="alert" className="rounded-2xl border border-rose-500/30 bg-surface p-8 text-center text-rose-600">
+        <p>{loadError}</p><button onClick={retry} className="mt-3 text-sm font-semibold underline">Try again</button>
       </div>}
-      {!loading && !loadError && items.length === 0 && <div className="py-20 text-center text-muted">
-        {activeTab === 'projects' ? 'No projects found.' : 'No students found.'}
+      {!loading && !loadError && items.length === 0 && <div className="rounded-2xl border border-dashed border-line bg-surface/70 p-10 text-center text-muted">
+        <SearchX className="mx-auto mb-3 h-7 w-7 text-primary-strong" />
+        <p className="font-semibold text-ink">No {activeTab} found</p>
+        <p className="mt-1 text-sm">Try a different search or clear your filters.</p>
+        {(searchQuery || sortByTrending) && <button onClick={() => { setSearchQuery(''); setSortByTrending(false); }} className="mt-3 text-sm font-semibold text-primary-strong hover:underline">Clear filters</button>}
       </div>}
       {!loading && activeTab === 'projects' && projects.length > 0 &&
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className={single ? 'grid max-w-3xl grid-cols-1 gap-5' : 'grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3'}>
           {projects.map((project) => <ProjectCard key={project._id} project={project}
             isBookmarked={bookmarkedIds.has(project._id?.toString())}
             onBookmarkChange={updateBookmark} onDelete={handleDeleteProject} />)}
         </div>}
       {!loading && activeTab === 'students' && students.length > 0 &&
-        <div className="space-y-6">{students.map((student) => <ProfileCard key={student._id} student={student} />)}</div>}
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">{students.map((student) => <ProfileCard key={student._id} student={student} variant="directory" />)}</div>}
 
       {hasMore && !single && <div className="text-center">
         {loadError && <p role="alert" className="text-rose-600">{loadError}</p>}
-        <button onClick={loadError ? retry : loadMore} disabled={loadingMore} className="rounded-xl bg-indigo-600 px-5 py-2 text-sm font-bold text-white disabled:opacity-50">
+        <button onClick={loadError ? retry : loadMore} disabled={loadingMore} className="rounded-xl border border-line bg-surface px-5 py-2.5 text-sm font-semibold text-primary-strong shadow-sm hover:bg-panel disabled:opacity-50">
           {loadingMore ? 'Loading…' : loadError ? 'Retry' : 'Load more'}
         </button>
       </div>}
       {/* Modal: Create Project Showcase */}
       {showProjectModal && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-start sm:items-center justify-center overflow-y-auto p-2 sm:p-4">
-          <div className="bg-surface border border-line w-full max-w-lg max-h-[calc(100dvh-1rem)] overflow-y-auto rounded-2xl sm:rounded-3xl p-4 sm:p-8 shadow-2xl relative">
+          <div role="dialog" aria-modal="true" aria-labelledby="share-project-title" className="bg-surface border border-line w-full max-w-lg max-h-[calc(100dvh-1rem)] overflow-y-auto rounded-2xl sm:rounded-3xl p-4 sm:p-8 shadow-2xl relative">
             <button
               onClick={() => setShowProjectModal(false)}
+              aria-label="Close dialog"
               className="absolute top-5 right-5 text-muted hover:text-ink p-1 rounded-lg hover:bg-panel"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="text-xl font-extrabold text-ink mb-1">Showcase New Project</h3>
-            <p className="text-xs text-muted mb-6">Add your repository details and live demo links.</p>
+            <h3 id="share-project-title" className="text-xl font-bold text-ink mb-1">Share a project</h3>
+            <p className="text-sm text-muted mb-6">Add your project details and links.</p>
 
             {modalError && (
               <div className="mb-4 p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-600 text-xs font-medium">
