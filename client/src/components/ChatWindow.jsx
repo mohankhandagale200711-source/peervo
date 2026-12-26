@@ -283,10 +283,10 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
 
   if (!activeChat) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-slate-900/50 rounded-3xl border border-slate-800 min-h-[400px]">
-        <Sparkles className="w-12 h-12 text-indigo-500 mb-3 animate-pulse opacity-80" />
-        <h3 className="text-xl font-bold text-white mb-1">Select a Conversation</h3>
-        <p className="text-sm text-slate-400 max-w-sm">
+      <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-surface/50 rounded-3xl border border-line min-h-[400px]">
+        <Sparkles className="w-12 h-12 text-primary-strong mb-3 animate-pulse opacity-80" />
+        <h3 className="text-xl font-bold text-ink mb-1">Select a Conversation</h3>
+        <p className="text-sm text-muted max-w-sm">
           Pick a student profile or group team chat from the sidebar to start real-time messaging.
         </p>
       </div>
@@ -294,15 +294,15 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
   }
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col h-full bg-slate-900 border-0 sm:border border-slate-800 rounded-none sm:rounded-3xl overflow-hidden shadow-2xl">
+    <div className="flex-1 min-h-0 flex flex-col h-full bg-surface border-0 sm:border border-line rounded-none sm:rounded-3xl overflow-hidden shadow-2xl">
       {/* Header */}
-      <div className="p-2.5 sm:p-4 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between gap-2 backdrop-blur-md">
+      <div className="p-2.5 sm:p-4 bg-surface/90 border-b border-line flex items-center justify-between gap-2 backdrop-blur-md">
         <div className="flex items-center gap-2 min-w-0 flex-1">
           {/* Mobile Back Button */}
           {onBack && (
             <button
               onClick={onBack}
-              className="md:hidden p-2 text-slate-300 hover:text-white hover:bg-slate-800 rounded-xl transition"
+              className="md:hidden p-2 text-ink hover:text-ink hover:bg-panel rounded-xl transition"
               title="Back to chats"
             >
               <ArrowLeft className="w-5 h-5" />
@@ -310,7 +310,7 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
           )}
 
           {activeChat.isGroup ? (
-            <div className="w-10 h-10 rounded-2xl bg-indigo-600/20 text-indigo-400 flex items-center justify-center font-bold">
+            <div className="w-10 h-10 rounded-2xl bg-indigo-600/20 text-primary-strong flex items-center justify-center font-bold">
               <Users className="w-5 h-5" />
             </div>
           ) : otherUser?.profilePic ? (
@@ -322,12 +322,12 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
           )}
 
           <div className="min-w-0">
-            <h3 className="font-bold text-white text-sm sm:text-base truncate max-w-[34vw] sm:max-w-none">
+            <h3 className="font-bold text-ink text-sm sm:text-base truncate max-w-[34vw] sm:max-w-none">
               {activeChat.isGroup ? activeChat.chatName : otherUser?.name}
             </h3>
-            <p className="text-xs text-slate-400 flex items-center gap-1.5">
+            <p className="text-xs text-muted flex items-center gap-1.5">
               {!activeChat.isGroup && (
-                <span className={`w-2 h-2 rounded-full ${isOtherUserOnline ? 'bg-emerald-500 animate-pulse' : 'bg-slate-500'}`}></span>
+                <span className={`w-2 h-2 rounded-full ${isOtherUserOnline ? 'bg-emerald-500 animate-pulse' : 'bg-line'}`}></span>
               )}
               {activeChat.isGroup
                 ? `${activeChat.participants.length} team members`
@@ -342,19 +342,19 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <button
             onClick={() => setIsWhiteboardModalOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-bold border border-slate-700 transition"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-panel hover:bg-line text-amber-700 text-xs font-bold border border-line transition"
             title="Open Collaborative Real-Time Whiteboard Canvas"
           >
-            <Palette className="w-4 h-4 text-amber-400" />
+            <Palette className="w-4 h-4 text-amber-700" />
             <span className="hidden lg:inline">Whiteboard</span>
           </button>
 
           <button
             onClick={() => setIsCodeModalOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-indigo-300 text-xs font-bold border border-slate-700 transition"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-panel hover:bg-line text-primary-strong text-xs font-bold border border-line transition"
             title="Open Live Code Playground"
           >
-            <Code2 className="w-4 h-4 text-indigo-400" />
+            <Code2 className="w-4 h-4 text-primary-strong" />
             <span className="hidden sm:inline">Code</span>
           </button>
 
@@ -379,9 +379,9 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
       </div>
 
       {/* Messages Feed */}
-      <div ref={messagesContainerRef} className="flex-1 min-h-0 p-3 sm:p-4 overflow-y-auto space-y-2 bg-slate-950/40">
-        {messagesLoading && <p className="text-center text-xs text-slate-400">Loading messages…</p>}
-        {messageLoadError && <div role="alert" className="text-center text-xs text-rose-300">
+      <div ref={messagesContainerRef} className="flex-1 min-h-0 p-3 sm:p-4 overflow-y-auto space-y-2 bg-canvas/40">
+        {messagesLoading && <p className="text-center text-xs text-muted">Loading messages…</p>}
+        {messageLoadError && <div role="alert" className="text-center text-xs text-rose-600">
           <p>{messageLoadError}</p>
           <button onClick={() => setMessageLoadAttempt((n) => n + 1)} className="mt-2 underline">Try again</button>
         </div>}
@@ -400,7 +400,7 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
         ))}
 
         {isTyping && (
-          <div className="flex items-center gap-2 text-xs text-indigo-400 italic p-2 bg-slate-800/40 rounded-xl w-fit">
+          <div className="flex items-center gap-2 text-xs text-primary-strong italic p-2 bg-panel/40 rounded-xl w-fit">
             <span className="animate-bounce">●</span>
             <span className="animate-bounce delay-100">●</span>
             <span className="animate-bounce delay-200">●</span>
@@ -412,14 +412,14 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
       </div>
 
       {/* Message Input Form */}
-      {sendError && <p role="alert" className="px-3 py-2 text-sm text-rose-300">{sendError}</p>}
-      <form onSubmit={handleSend} className="p-2 sm:p-3 bg-slate-900 border-t border-slate-800 flex items-center gap-2" style={{ paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom, 0px))' }}>
+      {sendError && <p role="alert" className="px-3 py-2 text-sm text-rose-600">{sendError}</p>}
+      <form onSubmit={handleSend} className="p-2 sm:p-3 bg-surface border-t border-line flex items-center gap-2" style={{ paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom, 0px))' }}>
         <input
           type="text"
           value={newMessage}
           onChange={handleInputChange}
           placeholder="Type a message..."
-          className="flex-1 px-4 py-2.5 sm:py-3 bg-slate-800/80 border border-slate-700 rounded-2xl text-slate-100 text-sm focus:outline-none focus:border-indigo-500 transition placeholder:text-slate-500"
+          className="flex-1 px-4 py-2.5 sm:py-3 bg-panel/80 border border-line rounded-2xl text-ink text-sm focus:outline-none focus:border-indigo-500 transition placeholder:text-muted"
         />
         <button
           type="submit"

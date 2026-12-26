@@ -23,19 +23,29 @@ import { checkIsAdmin } from './utils/admin';
 
 const ProtectedRoute = ({ children }) => {
   const { user, loading } = useContext(AuthContext);
-  if (loading) return <div className="p-8 text-center text-slate-400">Loading Peervo...</div>;
+  if (loading) return <div className="p-8 text-center text-muted">Loading Peervo...</div>;
   if (!user) return <Navigate to="/login" replace />;
   return children;
 };
 
 const AdminRoute = ({ children }) => {
   const { user, loading } = useContext(AuthContext);
-  if (loading) return <div className="p-8 text-center text-slate-400">Loading Peervo...</div>;
+  if (loading) return <div className="p-8 text-center text-muted">Loading Peervo...</div>;
   if (!user) return <Navigate to="/login" replace />;
   const hasAdminAccess = checkIsAdmin(user);
   if (!hasAdminAccess) return <Navigate to="/explore" replace />;
   return children;
 };
+
+function WorkspaceLayout({ children }) {
+  const { user } = useContext(AuthContext);
+  return (
+    <div className={`min-h-screen bg-canvas text-ink flex flex-col font-['Plus_Jakarta_Sans',sans-serif] ${user ? 'lg:flex-row' : ''}`}>
+      <Navbar />
+      <main className="page-shell min-w-0 flex-1">{children}</main>
+    </div>
+  );
+}
 
 
 export default function App() {
@@ -51,9 +61,7 @@ export default function App() {
           ) : (
             <Router>
               <CallProvider>
-              <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-['Plus_Jakarta_Sans',sans-serif]">
-                <Navbar />
-                <main className="page-shell flex-1 pb-16 md:pb-0">
+              <WorkspaceLayout>
                   <Routes>
                     <Route
                       path="/"
@@ -131,8 +139,7 @@ export default function App() {
                       }
                     />
                   </Routes>
-                </main>
-              </div>
+              </WorkspaceLayout>
               </CallProvider>
             </Router>
           )}

@@ -205,22 +205,22 @@ export default function Chat() {
   });
 
   return (
-    <div className="max-w-7xl mx-auto px-0 sm:px-6 lg:px-8 py-0 sm:py-6 h-[calc(100dvh-4rem)] sm:h-[calc(100dvh-5rem)] overflow-hidden flex flex-col md:flex-row gap-0 sm:gap-6">
+    <div className="max-w-7xl mx-auto px-0 sm:px-6 lg:px-8 py-0 sm:py-6 h-[calc(100dvh-4rem)] sm:h-[calc(100dvh-5rem)] lg:h-dvh overflow-hidden flex flex-col md:flex-row gap-0 sm:gap-6">
       {/* Sidebar: Chats List (Hidden on mobile if viewing an active chat) */}
       <div
-        className={`w-full md:w-80 lg:w-96 bg-slate-900 border-0 sm:border border-slate-800 rounded-none sm:rounded-3xl p-3 sm:p-4 flex flex-col shadow-2xl ${
+        className={`w-full md:w-80 lg:w-96 bg-surface border-0 sm:border border-line rounded-none sm:rounded-3xl p-3 sm:p-4 flex flex-col shadow-2xl ${
           showMobileChatWindow ? 'hidden md:flex' : 'flex'
         }`}
       >
         {/* Sidebar Header */}
         <div className="flex items-center justify-between gap-2 mb-4 px-2">
-          <h2 className="text-xl font-extrabold text-white flex items-center gap-2">
-            <MessageSquare className="w-5 h-5 text-indigo-400" /> Messages
+          <h2 className="text-xl font-extrabold text-ink flex items-center gap-2">
+            <MessageSquare className="w-5 h-5 text-primary-strong" /> Messages
           </h2>
 
           <button
             onClick={openGroupModal}
-            className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-indigo-300 text-xs font-semibold border border-slate-700 transition"
+            className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-panel hover:bg-line text-primary-strong text-xs font-semibold border border-line transition"
             title="Create Team Group Chat"
           >
             <Users className="w-3.5 h-3.5" /> + Group
@@ -229,27 +229,27 @@ export default function Chat() {
 
         {/* Search Chat */}
         <div className="relative mb-4">
-          <Search className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
+          <Search className="w-4 h-4 text-muted absolute left-3 top-2.5" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search conversations..."
-            className="w-full pl-9 pr-3 py-2 bg-slate-800/80 border border-slate-700/80 rounded-xl text-white text-xs focus:outline-none focus:border-indigo-500 transition"
+            className="w-full pl-9 pr-3 py-2 bg-panel/80 border border-line/80 rounded-xl text-ink text-xs focus:outline-none focus:border-indigo-500 transition"
           />
         </div>
 
         {/* Chats Feed */}
         <div className="flex-1 overflow-y-auto space-y-1 pr-1">
           {loading ? (
-            <div className="p-8 text-center text-xs text-slate-500">Loading chats...</div>
+            <div className="p-8 text-center text-xs text-muted">Loading chats...</div>
           ) : listError ? (
-            <div role="alert" className="p-6 text-center text-xs text-rose-300">
+            <div role="alert" className="p-6 text-center text-xs text-rose-600">
               <p>{listError}</p>
               <button onClick={() => { chatListRequest.current = null; setListAttempt((n) => n + 1); }} className="mt-3 underline">Try again</button>
             </div>
           ) : filteredChats.length === 0 ? (
-            <div className="p-8 text-center text-xs text-slate-500">No conversations yet.</div>
+            <div className="p-8 text-center text-xs text-muted">No conversations yet.</div>
           ) : (
             filteredChats.map((chat) => {
               const other = chat.isGroup
@@ -264,13 +264,13 @@ export default function Chat() {
                   onClick={() => selectChat(chat)}
                   className={`p-3 rounded-2xl cursor-pointer transition flex items-center gap-3 ${
                     isActive
-                      ? 'bg-indigo-600/20 border border-indigo-500/40 text-white'
-                      : 'hover:bg-slate-800/60 text-slate-300'
+                      ? 'bg-indigo-600/20 border border-indigo-500/40 text-ink'
+                      : 'hover:bg-panel/60 text-ink'
                   }`}
                 >
                   <div className="relative flex-shrink-0">
                     {chat.isGroup ? (
-                      <div className="w-10 h-10 rounded-2xl bg-indigo-600/30 text-indigo-300 flex items-center justify-center font-bold">
+                      <div className="w-10 h-10 rounded-2xl bg-indigo-600/30 text-primary-strong flex items-center justify-center font-bold">
                         <Users className="w-5 h-5" />
                       </div>
                     ) : other?.profilePic ? (
@@ -283,8 +283,8 @@ export default function Chat() {
 
                     {!chat.isGroup && (
                       <span
-                        className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-slate-900 ${
-                          isOnline ? 'bg-emerald-500' : 'bg-slate-500'
+                        className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-line ${
+                          isOnline ? 'bg-emerald-500' : 'bg-line'
                         }`}
                       ></span>
                     )}
@@ -292,16 +292,16 @@ export default function Chat() {
 
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between mb-0.5">
-                      <h4 className="font-bold text-sm truncate text-white">
+                      <h4 className="font-bold text-sm truncate text-ink">
                         {chat.isGroup ? chat.chatName : other?.name}
                       </h4>
                       {chat.updatedAt && (
-                        <span className="text-[10px] text-slate-500">
+                        <span className="text-[10px] text-muted">
                           {new Date(chat.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-slate-400 truncate">
+                    <p className="text-xs text-muted truncate">
                       {chat.lastMessage ? chat.lastMessage.text : 'Started a conversation'}
                     </p>
                   </div>
@@ -326,19 +326,19 @@ export default function Chat() {
       {/* Create Group Modal */}
       {showGroupModal && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-start sm:items-center justify-center overflow-y-auto p-2 sm:p-4">
-          <div className="bg-slate-900 border border-slate-800 w-full max-w-md max-h-[calc(100dvh-1rem)] overflow-y-auto rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-2xl relative">
+          <div className="bg-surface border border-line w-full max-w-md max-h-[calc(100dvh-1rem)] overflow-y-auto rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-2xl relative">
             <button
               onClick={() => setShowGroupModal(false)}
-              className="absolute top-5 right-5 text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800"
+              className="absolute top-5 right-5 text-muted hover:text-ink p-1 rounded-lg hover:bg-panel"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="text-xl font-extrabold text-white mb-4">Create Team Group Chat</h3>
+            <h3 className="text-xl font-extrabold text-ink mb-4">Create Team Group Chat</h3>
 
             <form onSubmit={handleCreateGroup} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
+                <label className="block text-xs font-bold text-ink uppercase mb-1">
                   Group / Team Name *
                 </label>
                 <input
@@ -347,15 +347,15 @@ export default function Chat() {
                   value={groupName}
                   onChange={(e) => setGroupName(e.target.value)}
                   placeholder="e.g. Capstone Web Team 4"
-                  className="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-white text-sm focus:outline-none focus:border-indigo-500"
+                  className="w-full px-4 py-2.5 bg-panel border border-line rounded-xl text-ink text-sm focus:outline-none focus:border-indigo-500"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
+                <label className="block text-xs font-bold text-ink uppercase mb-1">
                   Select Teammates *
                 </label>
-                <div className="max-h-48 overflow-y-auto space-y-1 bg-slate-950 p-2 rounded-xl border border-slate-800">
+                <div className="max-h-48 overflow-y-auto space-y-1 bg-canvas p-2 rounded-xl border border-line">
                   {allUsers.map((u) => {
                     const isSelected = selectedUserIds.includes(u._id);
                     return (
@@ -363,7 +363,7 @@ export default function Chat() {
                         key={u._id}
                         onClick={() => toggleUserSelection(u._id)}
                         className={`p-2 rounded-lg cursor-pointer flex items-center justify-between text-xs transition ${
-                          isSelected ? 'bg-indigo-600 text-white' : 'hover:bg-slate-800 text-slate-300'
+                          isSelected ? 'bg-indigo-600 text-white' : 'hover:bg-panel text-ink'
                         }`}
                       >
                         <span className="font-semibold">{u.name} ({u.email})</span>

@@ -1,423 +1,240 @@
-import { useState, useEffect, useContext } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useContext, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, BookOpen, Bot, FileText, FolderGit2, MessageSquare, Sparkles, Upload, Users } from 'lucide-react';
 import API from '../services/api';
-import { getMediaUrl } from '../utils/urlHelper';
 import { AuthContext } from '../context/AuthContext';
 import { SocketContext } from '../context/SocketContext';
+import { getMediaUrl } from '../utils/urlHelper';
 import { useCampusStats } from '../hooks/useCampusStats';
-import {
-  FileText,
-  ArrowUpRight,
-  Star,
-  GitBranch,
-  Terminal,
-  Users,
-  Bot,
-  Activity,
-  Plus,
-  ChevronRight,
-  MessageSquare,
-  Award,
-  Zap,
-} from 'lucide-react';
+
+const metrics = [
+  { key: 'projects', label: 'Shared projects', icon: FolderGit2 },
+  { key: 'notes', label: 'Study notes', icon: BookOpen },
+  { key: 'students', label: 'Students', icon: Users },
+];
+
+const categories = ['All subjects', 'Computer Science', 'Data Structures', 'AI / ML', 'Systems', 'Mathematics'];
+const cardClass = 'rounded-2xl border border-line/80 bg-[#f5f9ff] p-5 shadow-sm sm:p-6';
+
+function WorkspaceArtwork() {
+  return (
+    <svg viewBox="0 0 340 230" fill="none" aria-hidden="true" style={{ maskImage: 'linear-gradient(to right, transparent, black 18%)' }} className="pointer-events-none absolute inset-y-0 right-0 hidden h-full w-[42%] md:block">
+      <defs>
+        <pattern id="workspace-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+          <path d="M24 0H0V24" stroke="#A5C9ED" strokeOpacity=".16" />
+        </pattern>
+        <linearGradient id="window-fill" x1="62" y1="35" x2="295" y2="210" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#39688F" /><stop offset="1" stopColor="#214568" />
+        </linearGradient>
+      </defs>
+      <path d="M0 0H340V230H0z" fill="url(#workspace-grid)" />
+      <g transform="rotate(-8 185 115)">
+        <rect x="77" y="37" width="219" height="143" rx="12" fill="#224665" stroke="#80A9CF" strokeOpacity=".55" />
+        <rect x="62" y="49" width="219" height="143" rx="12" fill="url(#window-fill)" stroke="#A0C7E8" strokeOpacity=".8" />
+        <path d="M63 75H280" stroke="#98BDE0" strokeOpacity=".5" />
+        <g fill="#A9D6E8"><circle cx="77" cy="62" r="2.5" /><circle cx="87" cy="62" r="2.5" /><circle cx="97" cy="62" r="2.5" /></g>
+        <rect x="76" y="88" width="53" height="90" rx="6" fill="#1C4164" stroke="#86ADD0" strokeOpacity=".5" />
+        <path d="M86 101H116M86 112H109M86 123H114M86 134H104" stroke="#A2C9E7" strokeWidth="3" strokeLinecap="round" strokeOpacity=".7" />
+        <rect x="140" y="88" width="126" height="48" rx="6" fill="#315E83" stroke="#8BB4D8" strokeOpacity=".6" />
+        <path d="M150 125 171 110 189 117 210 101 231 109 255 96" stroke="#83D1DA" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M146 151H219M146 163H250M146 175H232" stroke="#A2C9E7" strokeWidth="3" strokeLinecap="round" strokeOpacity=".65" />
+      </g>
+    </svg>
+  );
+}
+
+function SectionHeader({ title, description, link, linkLabel }) {
+  return (
+    <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h2 className="text-lg font-bold tracking-tight text-ink">{title}</h2>
+        <p className="mt-1 text-sm text-muted">{description}</p>
+      </div>
+      {link && <Link to={link} className="inline-flex items-center gap-1 text-sm font-semibold text-primary-strong hover:underline">
+        {linkLabel} <ArrowRight className="h-4 w-4" />
+      </Link>}
+    </div>
+  );
+}
+
+function ListMessage({ status, empty }) {
+  return <p className="rounded-xl bg-panel/60 px-4 py-5 text-sm text-muted">
+    {status === 'loading' ? 'Loading…' : status === 'error' ? 'Could not load this section. Please refresh to try again.' : empty}
+  </p>;
+}
 
 export default function Dashboard() {
   const { user } = useContext(AuthContext);
   const { onlineUsers } = useContext(SocketContext);
-  const navigate = useNavigate();
   const stats = useCampusStats();
-
-  const [projects, setProjects] = useState([]);
-  const [notes, setNotes] = useState([]);
-  const [students, setStudents] = useState([]);
-  const [selectedNoteCategory, setSelectedNoteCategory] = useState('All');
+  const [projects, setProjects] = useState({ status: 'loading', items: [] });
+  const [students, setStudents] = useState({ status: 'loading', items: [] });
+  const [notes, setNotes] = useState({ status: 'loading', items: [] });
+  const [category, setCategory] = useState(categories[0]);
 
   useEffect(() => {
-    const fetchDashboardData = async () => {
-      try {
-        const [projRes, studRes] = await Promise.allSettled([
-          API.get('/projects?sort=trending'),
-          API.get('/users/search'),
-        ]);
-
-        if (projRes.status === 'fulfilled') setProjects(projRes.value.data.slice(0, 6));
-        if (studRes.status === 'fulfilled') {
-          setStudents(
-            studRes.value.data
-              .filter((s) => s._id?.toString() !== user?._id?.toString() && s.email !== 'ai@peervo.bot')
-          );
-        }
-      } catch (err) {
-        console.error('Error loading dashboard data:', err);
-      }
+    const controller = new AbortController();
+    const load = (url, update, transform) => {
+      API.get(url, { signal: controller.signal }).then(({ data }) => {
+        if (!controller.signal.aborted) update({ status: 'ready', items: transform(Array.isArray(data) ? data : []) });
+      }).catch(() => {
+        if (!controller.signal.aborted) update({ status: 'error', items: [] });
+      });
     };
-
-    fetchDashboardData();
+    load('/projects?sort=trending', setProjects, (items) => items.slice(0, 3));
+    load('/users/search', setStudents, (items) => items.filter((student) =>
+      student._id?.toString() !== user?._id?.toString() && student.email !== 'ai@peervo.bot'
+    ));
+    return () => controller.abort();
   }, [user?._id]);
 
   useEffect(() => {
     const controller = new AbortController();
     API.get('/notes/search', {
-      params: { sort: 'trending', q: selectedNoteCategory === 'All' ? undefined : selectedNoteCategory },
+      params: { sort: 'trending', q: category === categories[0] ? undefined : category },
       signal: controller.signal,
-    }).then((res) => {
-      if (!controller.signal.aborted) setNotes(res.data);
-    }).catch((err) => {
-      if (!controller.signal.aborted) {
-        console.error('Error loading dashboard notes:', err);
-        setNotes([]);
-      }
+    }).then(({ data }) => {
+      if (!controller.signal.aborted) setNotes({ status: 'ready', items: Array.isArray(data) ? data.slice(0, 3) : [] });
+    }).catch(() => {
+      if (!controller.signal.aborted) setNotes({ status: 'error', items: [] });
     });
     return () => controller.abort();
-  }, [selectedNoteCategory]);
+  }, [category]);
 
-  const categories = ['All', 'Computer Science', 'Data Structures', 'AI / ML', 'Systems', 'Mathematics'];
-  const activeStudents = students.filter((student) => onlineUsers.includes(student._id)).slice(0, 5);
-
-  const filteredNotes = selectedNoteCategory === 'All'
-    ? notes
-    : notes.filter(n =>
-        n.course?.toLowerCase().includes(selectedNoteCategory.toLowerCase()) ||
-        n.title?.toLowerCase().includes(selectedNoteCategory.toLowerCase()) ||
-        n.tags?.some(t => t.toLowerCase().includes(selectedNoteCategory.toLowerCase()))
-      );
+  const activeStudents = students.items.filter((student) => onlineUsers.includes(student._id)).slice(0, 4);
+  const firstName = user?.name?.trim().split(/\s+/)[0];
 
   return (
-    <div className="min-h-screen bg-[#070a12] text-slate-100 selection:bg-cyan-500/20 selection:text-cyan-300 relative overflow-hidden">
-      {/* Background Ambient Glows - Apple / Neon Aesthetic */}
-      <div className="absolute top-[-10%] left-[-5%] w-[600px] h-[600px] bg-cyan-600/10 rounded-full blur-[140px] pointer-events-none -z-0" />
-      <div className="absolute top-[20%] right-[-10%] w-[700px] h-[700px] bg-purple-600/10 rounded-full blur-[160px] pointer-events-none -z-0" />
-      <div className="absolute bottom-[-10%] left-[30%] w-[500px] h-[500px] bg-indigo-600/10 rounded-full blur-[140px] pointer-events-none -z-0" />
+    <div className="mx-auto max-w-[1600px] space-y-7 px-4 py-6 text-ink sm:px-6 sm:py-8 lg:px-8 xl:px-10">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary-strong">Dashboard</p>
+          <h1 className="mt-1.5 text-3xl font-bold tracking-tight text-ink sm:text-4xl">Welcome back{firstName ? `, ${firstName.charAt(0).toUpperCase()}${firstName.slice(1)}` : ''}</h1>
+          <p className="mt-2 text-sm text-muted sm:text-base">Your student workspace, all in one place.</p>
+        </div>
+        <Link to="/upload-note" className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary shadow-sm transition hover:bg-primary-strong">
+          <Upload className="h-4 w-4" /> Upload note
+        </Link>
+      </header>
 
-      {/* Grid Mesh Overlay */}
-      <div className="absolute inset-0 bg-[linear-gradient(to_right,#1f293708_1px,transparent_1px),linear-gradient(to_bottom,#1f293708_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)] pointer-events-none -z-0" />
-
-      <div className="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 relative z-10 space-y-5 sm:space-y-6">
-
-        {/* BENTO GRID */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
-
-          {/* BENTO CARD 1: HERO PORTFOLIO SPOTLIGHT (Spans 8 cols) */}
-          <div className="md:col-span-8 rounded-2xl sm:rounded-3xl bg-slate-900/30 backdrop-blur-2xl border border-white/[0.08] p-4 sm:p-8 relative overflow-hidden group hover:border-cyan-500/30 transition duration-500 flex flex-col justify-between shadow-2xl">
-            {/* Neon Glow Corner */}
-            <div className="absolute top-0 right-0 w-80 h-80 bg-gradient-to-bl from-cyan-500/10 via-purple-500/5 to-transparent rounded-bl-full pointer-events-none" />
-
-            <div>
-              <div className="flex items-center justify-between gap-3 mb-4">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs font-bold tracking-wide">
-                  <Award className="w-3.5 h-3.5 text-cyan-400" />
-                  <span>STUDENT ENGINEERING PORTFOLIO</span>
-                </div>
-                <div className="flex items-center gap-2 text-xs font-mono text-slate-400">
-                  <GitBranch className="w-3.5 h-3.5 text-purple-400" />
-                  <span>v2026.04 • Verified Node</span>
-                </div>
-              </div>
-
-              <h2 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight leading-tight mb-3">
-                Architect. Collaborate.{' '}
-                <span className="bg-gradient-to-r from-cyan-400 via-indigo-300 to-purple-400 bg-clip-text text-transparent">
-                  Build the Future.
-                </span>
-              </h2>
-
-              <p className="text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed mb-6 font-normal">
-                Peervo empowers computer science and engineering scholars to publish peer-reviewed project repositories, exchange LaTeX & markdown course notes, and run synchronous pair-programming with AI agents.
-              </p>
-
-              {/* Dynamic Project Quick Widgets Carousel / Preview */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mb-2">
-                {projects.slice(0, 2).map((proj) => (
-                  <div
-                    key={proj._id}
-                    className="p-4 rounded-2xl bg-slate-950/60 border border-white/[0.07] hover:border-cyan-500/40 transition group/proj"
-                  >
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 font-semibold">
-                        {Array.isArray(proj.techStack)
-                          ? (proj.techStack[0] || 'Engineering')
-                          : (typeof proj.techStack === 'string' && proj.techStack.trim()
-                              ? proj.techStack.split(',')[0].trim()
-                              : 'Engineering')}
-                      </span>
-                      <div className="flex items-center gap-1.5 text-[11px] text-amber-400">
-                        <Star className="w-3 h-3 fill-amber-400" />
-                        <span>{proj.likedBy?.length || 0}</span>
-                      </div>
-                    </div>
-                    <h3 className="text-sm font-bold text-white group-hover/proj:text-cyan-300 transition truncate">
-                      {proj.title}
-                    </h3>
-                    <p className="text-xs text-slate-400 line-clamp-2 mt-1 leading-relaxed">
-                      {proj.description}
-                    </p>
-                    <div className="flex items-center justify-between mt-3 pt-3 border-t border-white/[0.05]">
-                      <span className="text-[10px] text-slate-500 flex items-center gap-1">
-                        By {proj.owner?.name || 'Peer Scholar'}
-                      </span>
-                      <Link
-                        to={`/explore?project=${proj._id}`}
-                        className="text-xs font-semibold text-cyan-400 flex items-center gap-1 group-hover/proj:translate-x-0.5 transition"
-                      >
-                        Inspect <ArrowUpRight className="w-3.5 h-3.5" />
-                      </Link>
-                    </div>
-                  </div>
-                ))}
-              </div>
+      <div className="grid gap-4 lg:grid-cols-[1.8fr_0.8fr]">
+        <section className="relative overflow-hidden rounded-3xl border border-[#31567b] bg-gradient-to-br from-[#142d4d] to-[#244f76] p-6 text-white shadow-lg sm:p-8">
+          <WorkspaceArtwork />
+          <div className="relative z-10 md:max-w-[62%]">
+            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold text-[#d3e7fa]">
+              <FolderGit2 className="h-3.5 w-3.5" /> Project library
             </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-5 mt-4 border-t border-white/[0.06]">
-              <div className="flex items-center gap-5 text-xs text-slate-400 font-mono">
-                <span className="flex items-center gap-1.5 text-slate-300">
-                  <Activity className="w-4 h-4 text-cyan-400" />
-                  <strong>{stats?.notes ?? '—'}</strong> Shared Notes
-                </span>
-                <span className="flex items-center gap-1.5 text-slate-300">
-                  <Terminal className="w-4 h-4 text-purple-400" />
-                  <strong>24/7</strong> AI Compiler Assist
-                </span>
-              </div>
-              <Link
-                to="/explore"
-                className="text-xs font-bold text-slate-200 hover:text-white flex items-center gap-1 group"
-              >
-                Browse {stats?.projects ?? 'all'} Projects
-                <ChevronRight className="w-4 h-4 text-cyan-400 group-hover:translate-x-1 transition" />
-              </Link>
-            </div>
-          </div>
-
-          {/* BENTO CARD 2: 24/7 PEERVO AI KNOWLEDGE ENGINE (Spans 4 cols) */}
-          <div className="md:col-span-4 rounded-3xl bg-gradient-to-b from-purple-950/30 via-slate-900/40 to-slate-950/60 backdrop-blur-2xl border border-purple-500/20 p-6 flex flex-col justify-between shadow-2xl relative overflow-hidden group hover:border-purple-500/40 transition duration-500">
-            <div className="absolute top-0 right-0 w-48 h-48 bg-purple-500/10 rounded-full blur-3xl pointer-events-none" />
-
-            <div>
-              <div className="flex items-center justify-between gap-2 mb-4">
-                <div className="w-10 h-10 rounded-2xl bg-purple-500/10 border border-purple-500/30 flex items-center justify-center text-purple-400">
-                  <Bot className="w-5 h-5" />
-                </div>
-                <span className="text-[10px] font-mono px-2.5 py-1 rounded-full bg-purple-500/10 text-purple-300 border border-purple-500/30 font-semibold flex items-center gap-1">
-                  <Zap className="w-3 h-3 text-purple-400 fill-purple-400" />
-                  Gemini Flash AI
-                </span>
-              </div>
-
-              <h3 className="text-lg font-black text-white tracking-tight mb-2">
-                Real-Time AI Academic Mentor
-              </h3>
-              <p className="text-xs text-slate-300 leading-relaxed mb-4">
-                Trained for computational theory, algorithm proofs, system design patterns, and code debugging.
-              </p>
-
-              {/* Sample AI capabilities pills */}
-              <div className="space-y-2 mb-4">
-                {[
-                  'Explain Dijkstra vs A* Search complexity',
-                  'Debug React state synchronization race',
-                  'Synthesize LaTeX equations from notes',
-                ].map((item, idx) => (
-                  <button
-                    key={idx}
-                    onClick={() => navigate('/chat', { state: { prefillPrompt: item } })}
-                    className="w-full text-left p-2.5 rounded-xl bg-slate-950/80 hover:bg-purple-950/40 border border-white/[0.06] hover:border-purple-500/30 text-xs text-slate-300 transition flex items-center justify-between group/prompt"
-                  >
-                    <span className="truncate pr-2 font-mono text-[11px]">{item}</span>
-                    <ArrowUpRight className="w-3.5 h-3.5 text-purple-400 group-hover/prompt:translate-x-0.5 transition flex-shrink-0" />
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <Link
-              to="/chat"
-              className="w-full py-3 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-purple-600/30 transition transform hover:-translate-y-0.5"
-            >
-              <MessageSquare className="w-4 h-4" />
-              <span>Open AI Copilot Chat</span>
+            <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">Discover student projects</h2>
+            <p className="mt-2 max-w-md text-sm leading-relaxed text-[#dce9f7] sm:text-base">Explore ideas, technologies and work shared by the community.</p>
+            <Link to="/explore" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-[#19447e] transition hover:bg-[#dce9f7]">
+              Explore projects <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
+        </section>
 
-          {/* BENTO CARD 3: CATEGORIZED MARKDOWN STUDY NOTES (Spans 7 cols) */}
-          <div className="md:col-span-7 rounded-3xl bg-slate-900/30 backdrop-blur-2xl border border-white/[0.08] p-6 sm:p-7 relative overflow-hidden group hover:border-cyan-500/30 transition duration-500 flex flex-col justify-between shadow-2xl">
+        <section className="relative flex flex-col items-start overflow-hidden rounded-3xl border border-[#b3d1e6] bg-gradient-to-br from-[#e8f6fb] to-[#cce4f5] p-6 shadow-sm sm:p-7">
+          <svg viewBox="0 0 150 130" aria-hidden="true" className="pointer-events-none absolute right-0 top-0 h-28 w-32 opacity-60" fill="none" stroke="#87B8D3" strokeWidth="1">
+            <path d="M30 0c0 48 42 86 120 86M46 0c0 40 36 71 104 71M62 0c0 32 30 56 88 56M78 0c0 24 24 41 72 41M94 0c0 16 18 26 56 26" />
+          </svg>
+          <span className="relative flex h-11 w-11 items-center justify-center rounded-2xl bg-[#176579] text-white shadow-sm"><Bot className="h-6 w-6" /></span>
+          <div className="relative mt-4 flex-1">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-[#176579]"><Sparkles className="h-3.5 w-3.5" /> AI assistant</div>
+            <h2 className="mt-1 text-xl font-bold tracking-tight text-ink">Peervo AI</h2>
+            <p className="mt-1.5 text-sm leading-relaxed text-muted">Get help with study topics and coding questions.</p>
+          </div>
+          <Link to="/chat" className="relative mt-5 inline-flex items-center gap-2 rounded-xl border border-[#a4c6da] bg-white/50 px-4 py-2.5 text-sm font-semibold text-[#16566c] transition hover:bg-white/80">
+            Open chat <ArrowRight className="h-4 w-4" />
+          </Link>
+        </section>
+      </div>
+
+      <section aria-label="Community overview" className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
+        {metrics.map(({ key, label, icon: Icon }) => (
+          <div key={key} className="flex items-center gap-4 rounded-2xl border border-line/80 bg-[#f5f9ff] px-5 py-4 shadow-sm">
+            <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${key === 'notes' ? 'bg-[#d9eeeF] text-[#176579]' : key === 'students' ? 'bg-[#e3e5f7] text-[#4d5285]' : 'bg-primary-soft text-primary-strong'}`}><Icon className="h-5 w-5" /></span>
             <div>
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
-                    <FileText className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <h3 className="text-base font-bold text-white tracking-tight">
-                      Curated Academic Markdown Notes
-                    </h3>
-                    <p className="text-[11px] text-slate-400">Peer-reviewed lecture summaries & problem sets</p>
-                  </div>
-                </div>
+              <p className="text-sm font-medium text-muted">{label}</p>
+              <p className="text-2xl font-bold leading-tight tracking-tight text-ink">{stats?.[key]?.toLocaleString() ?? '—'}</p>
+            </div>
+          </div>
+        ))}
+      </section>
 
-                <Link
-                  to="/upload-note"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 text-xs font-semibold border border-white/[0.08] transition"
-                >
-                  <Plus className="w-3.5 h-3.5" /> Publish Note
+      <div className="grid gap-5 lg:grid-cols-[1.1fr_0.9fr]">
+        <section className={cardClass}>
+          <SectionHeader title="Popular projects" description="Projects shared by students." link="/explore" linkLabel="View all" />
+          {projects.status !== 'ready' || !projects.items.length ? (
+            <ListMessage status={projects.status} empty="No projects have been shared yet." />
+          ) : (
+            <div className="divide-y divide-line">
+              {projects.items.map((project) => (
+                <Link key={project._id} to={`/explore?project=${project._id}`} className="group flex items-start gap-3 rounded-lg py-4 transition hover:bg-panel/50">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-strong"><FolderGit2 className="h-5 w-5" /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold text-ink group-hover:text-primary-strong">{project.title}</span>
+                    <span className="mt-1 block line-clamp-2 text-sm text-muted">{project.description}</span>
+                    <span className="mt-2 block text-xs font-medium text-muted">By {project.owner?.name || 'Student'}</span>
+                  </span>
+                  <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-muted transition group-hover:translate-x-1" />
+                </Link>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className={cardClass}>
+          <SectionHeader title="Study notes" description="Browse shared learning material." link="/notes" linkLabel="View all" />
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <label className="flex flex-wrap items-center gap-2 text-sm font-medium text-muted">
+              Subject
+              <select value={category} onChange={(event) => {
+                setNotes({ status: 'loading', items: [] });
+                setCategory(event.target.value);
+              }} className="rounded-lg border border-line bg-surface px-3 py-1.5 text-sm text-ink">
+                {categories.map((subject) => <option key={subject} value={subject}>{subject}</option>)}
+              </select>
+            </label>
+            <Link to="/upload-note" className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary-strong hover:underline"><Upload className="h-4 w-4" /> Upload note</Link>
+          </div>
+          {notes.status !== 'ready' || !notes.items.length ? (
+            <ListMessage status={notes.status} empty="No notes found for this subject." />
+          ) : (
+            <div className="divide-y divide-line">
+              {notes.items.map((note) => (
+                <Link key={note._id} to={`/notes?note=${note._id}`} className="group flex items-start gap-3 rounded-lg py-4 transition hover:bg-panel/50">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cyan-500/10 text-cyan-700"><FileText className="h-5 w-5" /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold text-ink group-hover:text-primary-strong">{note.title}</span>
+                    <span className="mt-1 block text-sm text-muted">{note.course || 'General'} · {note.uploadedBy?.name || 'Student'}</span>
+                  </span>
+                  <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-muted transition group-hover:translate-x-1" />
+                </Link>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+
+      <section className={cardClass}>
+        <SectionHeader title="Students online" description="Find someone to collaborate with." link="/explore" linkLabel="Explore students" />
+        {students.status !== 'ready' || !activeStudents.length ? (
+          <ListMessage status={students.status} empty="No other students are online right now." />
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {activeStudents.map((student) => (
+              <div key={student._id} className="flex flex-wrap items-center gap-3 rounded-xl border border-line p-3">
+                {student.profilePic ? <img src={getMediaUrl(student.profilePic)} alt="" className="h-10 w-10 rounded-full object-cover" /> :
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-on-primary font-bold">{student.name?.charAt(0) || 'S'}</span>}
+                <Link to={`/profile/${student._id}`} className="min-w-0 flex-1 font-semibold text-primary-strong hover:underline">{student.name || 'Student'}</Link>
+                <Link to="/chat" state={{ startChatWithUser: student }} className="inline-flex items-center gap-1 rounded-lg bg-panel px-3 py-2 text-sm font-semibold text-primary-strong hover:bg-primary hover:text-on-primary">
+                  <MessageSquare className="h-4 w-4" /> Message
                 </Link>
               </div>
-
-              {/* Note Category Filters */}
-              <div className="flex flex-wrap gap-1.5 mb-4">
-                {categories.map((cat) => (
-                  <button
-                    key={cat}
-                    onClick={() => setSelectedNoteCategory(cat)}
-                    className={`px-3 py-1 rounded-xl text-[11px] font-semibold transition ${
-                      selectedNoteCategory === cat
-                        ? 'bg-cyan-500 text-slate-950 shadow-md shadow-cyan-500/20'
-                        : 'bg-slate-950/60 hover:bg-slate-800 text-slate-400 border border-white/[0.05]'
-                    }`}
-                  >
-                    {cat}
-                  </button>
-                ))}
-              </div>
-
-              {/* Notes List with Markdown preview aesthetic */}
-              <div className="space-y-2.5">
-                {filteredNotes.length === 0 ? (
-                  <div className="p-8 text-center text-xs text-slate-500">
-                    No notes found in this category. Click "Publish Note" to contribute!
-                  </div>
-                ) : (
-                  filteredNotes.slice(0, 3).map((note) => (
-                    <div
-                      key={note._id}
-                      className="p-3.5 rounded-2xl bg-slate-950/50 border border-white/[0.06] hover:border-cyan-500/30 transition group/note flex items-center justify-between gap-3"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-8 h-8 rounded-xl bg-slate-900 border border-white/[0.08] flex items-center justify-center text-cyan-400 font-mono text-xs flex-shrink-0">
-                          MD
-                        </div>
-                        <div className="min-w-0">
-                          <h4 className="text-xs font-bold text-white truncate group-hover/note:text-cyan-300 transition">
-                            {note.title}
-                          </h4>
-                          <div className="flex items-center gap-2 mt-0.5">
-                            <span className="text-[10px] font-mono text-cyan-400 bg-cyan-500/10 px-1.5 py-0.2 rounded">
-                              {note.course || 'GENERAL'}
-                            </span>
-                            <span className="text-[10px] text-slate-400">
-                              by {note.uploadedBy?.name || 'Scholar'}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2 flex-shrink-0">
-                        <span className="text-[11px] font-mono text-slate-400 flex items-center gap-1">
-                          <Star className="w-3 h-3 text-amber-400 fill-amber-400" />
-                          {note.likedBy?.length || 0}
-                        </span>
-                        <Link
-                          to={`/notes?note=${note._id}`}
-                          className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-cyan-500 hover:text-slate-950 text-slate-300 text-[11px] font-semibold transition"
-                        >
-                          Read
-                        </Link>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-
-            <div className="pt-4 mt-3 border-t border-white/[0.05] flex items-center justify-between text-xs text-slate-400">
-              <span>Markdown • PDF • LaTeX syntax supported</span>
-              <Link to="/notes" className="text-cyan-400 font-bold hover:underline flex items-center gap-1">
-                View all notes library <ChevronRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
+            ))}
           </div>
-
-          {/* BENTO CARD 4: ACTIVE PEER NETWORK & CODING PODS (Spans 5 cols) */}
-          <div className="md:col-span-5 rounded-3xl bg-slate-900/30 backdrop-blur-2xl border border-white/[0.08] p-6 sm:p-7 relative overflow-hidden group hover:border-purple-500/30 transition duration-500 flex flex-col justify-between shadow-2xl">
-            <div>
-              <div className="flex items-center justify-between gap-3 mb-5">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-purple-500/10 border border-purple-500/30 flex items-center justify-center text-purple-400">
-                    <Users className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <h3 className="text-base font-bold text-white tracking-tight">Active Peer Collaborators</h3>
-                    <p className="text-[11px] text-slate-400">Connect, review code, or start study pod</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Peer Cards */}
-              <div className="space-y-2.5">
-                {activeStudents.length === 0 ? (
-                  <div className="p-8 text-center text-xs text-slate-500">
-                    No active students online right now.
-                  </div>
-                ) : (
-                  activeStudents.map((stud) => (
-                    <div
-                      key={stud._id}
-                      className="p-3 rounded-2xl bg-slate-950/50 border border-white/[0.06] hover:border-purple-500/30 transition flex items-center justify-between gap-3 group/peer"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        {stud.profilePic ? (
-                          <img
-                            src={getMediaUrl(stud.profilePic)}
-                            alt=""
-                            className="w-9 h-9 rounded-xl object-cover border border-purple-500/20 flex-shrink-0"
-                          />
-                        ) : (
-                          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-purple-600 to-indigo-600 flex items-center justify-center font-bold text-xs text-white flex-shrink-0">
-                            {stud.name?.charAt(0) || 'P'}
-                          </div>
-                        )}
-                        <div className="min-w-0">
-                          <h4 className="text-xs font-bold text-white truncate group-peer:text-purple-300">
-                            {stud.name}
-                          </h4>
-                          <p className="text-[10px] text-slate-400 truncate">
-                            {stud.skills?.length > 0 ? stud.skills.slice(0, 3).join(' • ') : 'Computer Science'}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-1.5 flex-shrink-0">
-                        <Link
-                          to="/chat"
-                          state={{ startChatWithUser: stud }}
-                          className="px-2.5 py-1 rounded-xl bg-purple-600/20 hover:bg-purple-600 text-purple-300 hover:text-white text-[11px] font-bold border border-purple-500/30 transition"
-                        >
-                          Message
-                        </Link>
-                        <Link
-                          to={`/profile/${stud._id}`}
-                          className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition"
-                          title="View Portfolio"
-                        >
-                          <ArrowUpRight className="w-3.5 h-3.5" />
-                        </Link>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-
-            <div className="pt-4 mt-3 border-t border-white/[0.05] flex items-center justify-between text-xs">
-              <span className="text-slate-400 font-mono text-[11px]">Syncing live via Socket.IO</span>
-              <Link to="/explore" className="text-purple-400 font-bold hover:underline flex items-center gap-1">
-                Explore all students <ChevronRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-          </div>
-
-        </div>
-
-      </div>
+        )}
+        <p className="mt-3 flex items-center gap-2 text-xs text-muted"><Users className="h-4 w-4" /> Online status updates as students connect.</p>
+      </section>
     </div>
   );
 }

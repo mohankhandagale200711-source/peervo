@@ -1,313 +1,139 @@
-import { useState, useContext } from 'react';
+import { useContext, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { LayoutDashboard, Compass, FileText, Bookmark, MessageSquare, LogOut, Upload, Sparkles, Menu, X, ShieldCheck } from 'lucide-react';
 import { AuthContext } from '../context/AuthContext';
 import NotificationBell from './NotificationBell';
 import { getMediaUrl } from '../utils/urlHelper';
-import {
-  LayoutDashboard,
-  Compass,
-  FileText,
-  Bookmark,
-  MessageSquare,
-  LogOut,
-  Upload,
-  Sparkles,
-  Menu,
-  X,
-  Bot,
-  ShieldCheck,
-} from 'lucide-react';
-
 import { checkIsAdmin } from '../utils/admin';
+
+const links = [
+  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/explore', label: 'Explore', icon: Compass },
+  { to: '/notes', label: 'Course Notes', icon: FileText },
+  { to: '/bookmarks', label: 'Bookmarks', icon: Bookmark },
+  { to: '/chat', label: 'Chat & AI', icon: MessageSquare },
+  { to: '/upload-note', label: 'Upload Note', icon: Upload },
+];
+
+function Brand({ onClick }) {
+  return (
+    <Link to="/" onClick={onClick} className="inline-flex items-center gap-3 rounded-xl" aria-label="Peervo home">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-on-primary shadow-md">
+        <Sparkles className="h-5 w-5" />
+      </span>
+      <span className="flex flex-col leading-tight">
+        <span className="text-xl font-extrabold tracking-tight text-ink">Peervo</span>
+        <span className="text-[10px] font-bold uppercase tracking-widest text-muted">Student Hub</span>
+      </span>
+    </Link>
+  );
+}
+
+function NavigationLinks({ isAdmin, onNavigate }) {
+  const { pathname } = useLocation();
+  const items = isAdmin ? [...links, { to: '/admin', label: 'Admin', icon: ShieldCheck }] : links;
+  return (
+    <div className="space-y-1">
+      {items.map(({ to, label, icon: Icon }) => {
+        const active = pathname === to || (to === '/dashboard' && pathname === '/');
+        return (
+          <Link key={to} to={to} onClick={onNavigate} aria-current={active ? 'page' : undefined}
+            className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${active
+              ? 'bg-primary text-on-primary shadow-md'
+              : 'text-muted hover:bg-panel hover:text-ink'}`}>
+            <Icon className="h-5 w-5 shrink-0" />{label}
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
+
+function AccountActions({ user, onNavigate, onLogout }) {
+  const { pathname } = useLocation();
+  const profileActive = pathname.startsWith('/profile');
+  return (
+    <div className="space-y-2 border-t border-line pt-4">
+      <Link to={`/profile/${user._id}`} onClick={onNavigate} aria-current={profileActive ? 'page' : undefined}
+        className={`flex items-center gap-3 rounded-xl p-2 transition ${profileActive ? 'bg-panel' : 'hover:bg-panel'}`}>
+        {user.profilePic ? (
+          <img src={getMediaUrl(user.profilePic)} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover border border-line" />
+        ) : (
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-on-primary font-bold">
+            {user.name?.charAt(0) || 'U'}
+          </span>
+        )}
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-bold text-ink">{user.name || 'Student'}</span>
+          <span className="block text-xs text-muted">View profile</span>
+        </span>
+      </Link>
+      <button onClick={onLogout} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-muted hover:bg-rose-500/10 hover:text-rose-600 transition">
+        <LogOut className="h-5 w-5" /> Sign out
+      </button>
+    </div>
+  );
+}
 
 export default function Navbar() {
   const { user, logout } = useContext(AuthContext);
   const location = useLocation();
   const navigate = useNavigate();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-  const isActive = (path) => location.pathname === path;
-  const closeMobileMenu = () => setMobileMenuOpen(false);
-
+  const [openLocation, setOpenLocation] = useState(null);
+  const menuOpen = openLocation === location.key;
+  const closeMenu = () => setOpenLocation(null);
+  const signOut = () => {
+    closeMenu();
+    logout();
+    navigate('/login');
+  };
   const isAdmin = checkIsAdmin(user);
+
+  if (!user) {
+    return (
+      <header className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur-xl">
+        <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-8">
+          <Brand />
+          <div className="flex items-center gap-2">
+            <Link to="/login" className="rounded-xl px-3 py-2 text-sm font-semibold text-ink hover:bg-panel">Sign in</Link>
+            <Link to="/register" className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-primary hover:bg-primary-strong">Get started</Link>
+          </div>
+        </div>
+      </header>
+    );
+  }
 
   return (
     <>
-      <nav className="sticky top-0 z-40 bg-slate-950/80 backdrop-blur-2xl border-b border-slate-800/80 shadow-xl shadow-indigo-950/20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between gap-2 h-16 sm:h-20">
-            {/* Brand Logo */}
-            <Link to="/" onClick={closeMobileMenu} className="flex items-center gap-3 group">
-              <div className="relative">
-                <div className="absolute -inset-1 bg-gradient-to-r from-indigo-600 to-purple-600 rounded-2xl blur opacity-40 group-hover:opacity-100 transition duration-300"></div>
-                <div className="relative w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-slate-900 border border-indigo-500/30 flex items-center justify-center text-white shadow-lg group-hover:scale-105 transition duration-200">
-                  <Sparkles className="w-5 h-5 text-indigo-400 fill-indigo-400/20" />
-                </div>
-              </div>
-              <div>
-                <span className="font-extrabold text-xl sm:text-2xl tracking-tight bg-gradient-to-r from-white via-slate-100 to-indigo-200 bg-clip-text text-transparent">
-                  Peervo
-                </span>
-                <span className="hidden sm:flex text-[10px] font-bold text-indigo-400 -mt-1 tracking-widest uppercase items-center gap-1">
-                  Student Hub <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                </span>
-              </div>
-            </Link>
+      <aside className="sticky top-0 z-40 hidden h-dvh w-64 shrink-0 flex-col border-r border-line bg-surface lg:flex">
+        <div className="px-5 pt-6 pb-5"><Brand /></div>
+        <nav aria-label="Main navigation" className="flex min-h-0 flex-1 flex-col px-3">
+          <div className="relative pb-5"><NotificationBell sidebar /></div>
+          <p className="px-3 pb-2 text-[11px] font-bold uppercase tracking-widest text-muted">Workspace</p>
+          <div className="min-h-0 overflow-y-auto pb-2"><NavigationLinks isAdmin={isAdmin} /></div>
+        </nav>
+        <div className="px-3 pb-4"><AccountActions user={user} onLogout={signOut} /></div>
+      </aside>
 
-            {/* Desktop Navigation Links */}
-            {user && (
-              <div className="hidden xl:flex items-center gap-1 bg-slate-900/60 p-1.5 rounded-2xl border border-slate-800/80 shadow-inner">
-                <Link
-                  to="/dashboard"
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition duration-200 ${
-                    isActive('/') || isActive('/dashboard')
-                      ? 'bg-gradient-to-r from-cyan-500 to-indigo-600 text-white shadow-lg shadow-cyan-500/25'
-                      : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/50'
-                  }`}
-                >
-                  <LayoutDashboard className="w-4 h-4" /> Dashboard
-                </Link>
-                <Link
-                  to="/explore"
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition duration-200 ${
-                    isActive('/explore')
-                      ? 'bg-gradient-to-r from-indigo-600 to-indigo-500 text-white shadow-lg shadow-indigo-600/30'
-                      : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/50'
-                  }`}
-                >
-                  <Compass className="w-4 h-4" /> Explore
-                </Link>
-                <Link
-                  to="/notes"
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition duration-200 ${
-                    isActive('/notes') || isActive('/upload-note')
-                      ? 'bg-gradient-to-r from-indigo-600 to-indigo-500 text-white shadow-lg shadow-indigo-600/30'
-                      : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/50'
-                  }`}
-                >
-                  <FileText className="w-4 h-4" /> Course Notes
-                </Link>
-                <Link
-                  to="/bookmarks"
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition duration-200 ${
-                    isActive('/bookmarks')
-                      ? 'bg-gradient-to-r from-indigo-600 to-indigo-500 text-white shadow-lg shadow-indigo-600/30'
-                      : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/50'
-                  }`}
-                >
-                  <Bookmark className="w-4 h-4" /> Bookmarks
-                </Link>
-                <Link
-                  to="/chat"
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition duration-200 ${
-                    isActive('/chat')
-                      ? 'bg-gradient-to-r from-indigo-600 to-indigo-500 text-white shadow-lg shadow-indigo-600/30'
-                      : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/50'
-                  }`}
-                >
-                  <MessageSquare className="w-4 h-4" /> Chat & AI
-                </Link>
-                {isAdmin && (
-                  <Link
-                    to="/admin"
-                    className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold transition duration-200 ${
-                      isActive('/admin')
-                        ? 'bg-indigo-600 text-white shadow-lg'
-                        : 'text-slate-400 hover:text-indigo-300 hover:bg-slate-800/50'
-                    }`}
-                    title="Admin Analytics Dashboard"
-                  >
-                    <ShieldCheck className="w-4 h-4 text-indigo-400" /> Admin
-                  </Link>
-                )}
-              </div>
-            )}
-
-            {/* Right Action Section */}
-            <div className="flex items-center gap-3">
-              {user ? (
-                <>
-                  <Link
-                    to="/upload-note"
-                    className="hidden sm:flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-xs font-bold shadow-lg shadow-indigo-600/25 transition duration-200"
-                  >
-                    <Upload className="w-3.5 h-3.5" /> Upload Note
-                  </Link>
-
-                  <NotificationBell />
-
-                  <div className="hidden sm:flex items-center gap-2 pl-3 border-l border-slate-800/80">
-                    <Link
-                      to={`/profile/${user._id}`}
-                      className="flex items-center gap-2.5 p-1 rounded-xl hover:bg-slate-800/60 transition duration-200 group/prof"
-                    >
-                      {user.profilePic ? (
-                        <img
-                          src={getMediaUrl(user.profilePic)}
-                          alt=""
-                          className="w-9 h-9 rounded-full object-cover border-2 border-indigo-500/40 group-hover/prof:border-indigo-400 transition"
-                          onError={(e) => {
-                            e.currentTarget.style.display = 'none';
-                          }}
-                        />
-                      ) : (
-                        <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-indigo-600 to-purple-600 flex items-center justify-center font-extrabold text-white text-xs shadow-md">
-                          {user.name?.charAt(0) || 'U'}
-                        </div>
-                      )}
-                      <span className="hidden lg:inline font-bold text-xs text-slate-200 group-hover/prof:text-white transition">
-                        {user.name}
-                      </span>
-                    </Link>
-
-                    <button
-                      onClick={() => {
-                        logout();
-                        navigate('/login');
-                      }}
-                      className="p-2 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-xl transition duration-200"
-                      title="Logout"
-                    >
-                      <LogOut className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  {/* Mobile Hamburger Toggle Button */}
-                  <button
-                    onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                    className="xl:hidden p-2 text-slate-300 hover:text-white hover:bg-slate-800 rounded-xl transition"
-                    aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-                    aria-expanded={mobileMenuOpen}
-                  >
-                    {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-                  </button>
-                </>
-              ) : (
-                <div className="flex items-center gap-1 sm:gap-2">
-                  <Link
-                    to="/login"
-                    className="px-2 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-300 hover:text-white transition"
-                  >
-                    Sign In
-                  </Link>
-                  <Link
-                    to="/register"
-                    className="px-2 sm:px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-xs sm:text-sm font-bold shadow-lg shadow-indigo-600/30 transition"
-                  >
-                    Get Started
-                  </Link>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Mobile Dropdown Drawer */}
-        {mobileMenuOpen && user && (
-          <div className="xl:hidden max-h-[calc(100dvh-4rem)] overflow-y-auto bg-slate-950/95 border-b border-slate-800 px-4 pt-3 pb-6 space-y-2 backdrop-blur-2xl">
-            <Link
-              to={`/profile/${user._id}`}
-              onClick={closeMobileMenu}
-              className="flex items-center gap-3 p-3 rounded-2xl bg-slate-900 border border-slate-800 mb-3"
-            >
-              {user.profilePic ? (
-                <img src={getMediaUrl(user.profilePic)} alt="" className="w-10 h-10 rounded-full object-cover border border-indigo-500/50" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
-              ) : (
-                <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-indigo-600 to-purple-600 flex items-center justify-center font-bold text-white">
-                  {user.name?.charAt(0) || 'U'}
-                </div>
-              )}
-              <div>
-                <p className="font-bold text-white text-sm">{user.name}</p>
-                <p className="text-xs text-slate-400">{user.email}</p>
-              </div>
-            </Link>
-
-            <Link
-              to="/dashboard"
-              onClick={closeMobileMenu}
-              className={`flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-semibold transition ${
-                isActive('/') || isActive('/dashboard') ? 'bg-gradient-to-r from-cyan-500 to-indigo-600 text-white shadow-lg' : 'text-slate-300 hover:bg-slate-900'
-              }`}
-            >
-              <LayoutDashboard className="w-5 h-5 text-cyan-400" /> Bento Studio Dashboard
-            </Link>
-
-            <Link
-              to="/explore"
-              onClick={closeMobileMenu}
-              className={`flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-semibold transition ${
-                isActive('/explore') ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-300 hover:bg-slate-900'
-              }`}
-            >
-              <Compass className="w-5 h-5 text-indigo-400" /> Explore Projects & Students
-            </Link>
-
-            <Link
-              to="/notes"
-              onClick={closeMobileMenu}
-              className={`flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-semibold transition ${
-                isActive('/notes') ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-300 hover:bg-slate-900'
-              }`}
-            >
-              <FileText className="w-5 h-5 text-indigo-400" /> Course Notes Hub
-            </Link>
-
-            <Link
-              to="/upload-note"
-              onClick={closeMobileMenu}
-              className={`flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-semibold transition ${
-                isActive('/upload-note') ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-300 hover:bg-slate-900'
-              }`}
-            >
-              <Upload className="w-5 h-5 text-indigo-400" /> Upload Study Material
-            </Link>
-
-            <Link
-              to="/bookmarks"
-              onClick={closeMobileMenu}
-              className={`flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-semibold transition ${
-                isActive('/bookmarks') ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-300 hover:bg-slate-900'
-              }`}
-            >
-              <Bookmark className="w-5 h-5 text-indigo-400" /> Saved Items
-            </Link>
-
-            <Link
-              to="/chat"
-              onClick={closeMobileMenu}
-              className={`flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-semibold transition ${
-                isActive('/chat') ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-300 hover:bg-slate-900'
-              }`}
-            >
-              <Bot className="w-5 h-5 text-indigo-400" /> Chat & AI Assistant
-            </Link>
-
-            {isAdmin && (
-              <Link
-                to="/admin"
-                onClick={closeMobileMenu}
-                className={`flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-semibold transition ${
-                  isActive('/admin') ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-300 hover:bg-slate-900'
-                }`}
-              >
-                <ShieldCheck className="w-5 h-5 text-indigo-400" /> Admin Analytics Dashboard
-              </Link>
-            )}
-
-            <button
-              onClick={() => {
-                closeMobileMenu();
-                logout();
-                navigate('/login');
-              }}
-              className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-semibold text-rose-400 hover:bg-rose-500/10 transition mt-2"
-            >
-              <LogOut className="w-5 h-5" /> Sign Out
+      <header className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur-xl lg:hidden">
+        <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6">
+          <Brand onClick={closeMenu} />
+          <div className="flex items-center gap-2">
+            <NotificationBell />
+            <button onClick={() => setOpenLocation(menuOpen ? null : location.key)}
+              aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'} aria-expanded={menuOpen} aria-controls="mobile-navigation"
+              className="rounded-xl p-2 text-ink hover:bg-panel">
+              {menuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
             </button>
           </div>
+        </div>
+        {menuOpen && (
+          <nav id="mobile-navigation" aria-label="Main navigation" className="max-h-[calc(100dvh-4rem)] space-y-4 overflow-y-auto border-t border-line px-4 py-4">
+            <NavigationLinks isAdmin={isAdmin} onNavigate={closeMenu} />
+            <AccountActions user={user} onNavigate={closeMenu} onLogout={signOut} />
+          </nav>
         )}
-      </nav>
+      </header>
     </>
   );
 }

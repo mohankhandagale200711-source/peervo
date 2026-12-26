@@ -18,7 +18,7 @@ export default function ProfileCard({ student }) {
   };
 
   return (
-    <div className="bg-slate-900/80 backdrop-blur-xl border border-slate-800/80 hover:border-indigo-500/40 rounded-3xl p-6 shadow-2xl transition-all duration-300 hover:-translate-y-1 hover:shadow-indigo-500/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 group">
+    <div className="bg-surface/80 backdrop-blur-xl border border-line/80 hover:border-indigo-500/40 rounded-3xl p-6 shadow-2xl transition-all duration-300 hover:-translate-y-1 hover:shadow-indigo-500/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 group">
       {/* Student Details */}
       <div className="flex items-start gap-4">
         <div
@@ -39,28 +39,28 @@ export default function ProfileCard({ student }) {
               {student.name?.charAt(0) || 'U'}
             </div>
           )}
-          <span className={`absolute -bottom-1 -right-1 w-4 h-4 border-2 border-slate-900 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-slate-500'}`}></span>
+          <span className={`absolute -bottom-1 -right-1 w-4 h-4 border-2 border-line rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-line'}`}></span>
         </div>
 
         <div>
           <div className="flex items-center gap-2 mb-1">
             <button
               onClick={() => navigate(`/profile/${student._id}`)}
-              className="text-lg font-extrabold text-white hover:text-indigo-400 transition tracking-tight"
+              className="text-lg font-extrabold text-ink hover:text-primary-strong transition tracking-tight"
             >
               {student.name}
             </button>
-            <ShieldCheck className="w-4 h-4 text-indigo-400" title="Verified Student" />
+            <ShieldCheck className="w-4 h-4 text-primary-strong" title="Verified Student" />
           </div>
 
           {student.education && (
-            <p className="text-xs text-slate-400 flex items-center gap-1.5 mb-2 font-medium">
-              <GraduationCap className="w-3.5 h-3.5 text-indigo-400" /> {student.education}
+            <p className="text-xs text-muted flex items-center gap-1.5 mb-2 font-medium">
+              <GraduationCap className="w-3.5 h-3.5 text-primary-strong" /> {student.education}
             </p>
           )}
 
           {student.bio && (
-            <p className="text-xs text-slate-300 line-clamp-2 max-w-lg mb-3">
+            <p className="text-xs text-ink line-clamp-2 max-w-lg mb-3">
               {student.bio}
             </p>
           )}
@@ -70,7 +70,7 @@ export default function ProfileCard({ student }) {
               {student.skills.map((skill, i) => (
                 <span
                   key={i}
-                  className="text-[10px] font-bold px-2.5 py-0.5 rounded-lg bg-indigo-950/60 text-indigo-300 border border-indigo-800/40"
+                  className="text-[10px] font-bold px-2.5 py-0.5 rounded-lg bg-indigo-950/60 text-primary-strong border border-indigo-800/40"
                 >
                   {skill}
                 </span>
@@ -84,7 +84,7 @@ export default function ProfileCard({ student }) {
       <div className="flex items-center gap-2 w-full sm:w-auto">
         <button
           onClick={() => navigate(`/profile/${student._id}`)}
-          className="flex-1 sm:flex-none px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs rounded-xl border border-slate-700 transition text-center"
+          className="flex-1 sm:flex-none px-4 py-2.5 bg-panel hover:bg-line text-ink font-bold text-xs rounded-xl border border-line transition text-center"
         >
           View Profile
         </button>

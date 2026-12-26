@@ -121,7 +121,7 @@ export default function AdminDashboard() {
 
   if (loading) {
     return (
-      <div className="py-20 text-center text-slate-400 flex items-center justify-center gap-2">
+      <div className="py-20 text-center text-muted flex items-center justify-center gap-2">
         <div className="w-5 h-5 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></div>
         <span>Loading Admin Analytics Dashboard...</span>
       </div>
@@ -131,17 +131,17 @@ export default function AdminDashboard() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-900/80 border border-slate-800 p-6 rounded-3xl shadow-xl backdrop-blur-xl">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-surface/80 border border-line p-6 rounded-3xl shadow-xl backdrop-blur-xl">
         <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-2xl bg-indigo-600/20 text-indigo-400 flex items-center justify-center font-bold">
+          <div className="w-12 h-12 rounded-2xl bg-indigo-600/20 text-primary-strong flex items-center justify-center font-bold">
             <ShieldCheck className="w-6 h-6" />
           </div>
           <div>
-            <h1 className="text-2xl font-extrabold text-white tracking-tight flex items-center gap-2">
+            <h1 className="text-2xl font-extrabold text-ink tracking-tight flex items-center gap-2">
               Admin & System Analytics Dashboard
-              <Sparkles className="w-4 h-4 text-indigo-400" />
+              <Sparkles className="w-4 h-4 text-primary-strong" />
             </h1>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-muted">
               Live platform metrics, user management, and cloud database stats
             </p>
           </div>
@@ -149,7 +149,7 @@ export default function AdminDashboard() {
 
         <button
           onClick={fetchAdminData}
-          className="flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs rounded-xl border border-slate-700 transition"
+          className="flex items-center gap-2 px-4 py-2 bg-panel hover:bg-line text-ink font-bold text-xs rounded-xl border border-line transition"
         >
           <RefreshCw className="w-3.5 h-3.5" /> Refresh Analytics
         </button>
@@ -165,20 +165,20 @@ export default function AdminDashboard() {
       {/* Analytics Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Total Registered Students */}
-        <div className="bg-slate-900/80 border border-slate-800 p-6 rounded-3xl shadow-xl flex items-center justify-between">
+        <div className="bg-surface/80 border border-line p-6 rounded-3xl shadow-xl flex items-center justify-between">
           <div>
-            <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Registered Students</p>
-            <h3 className="text-3xl font-extrabold text-white">{stats?.totalUsers || 0}</h3>
+            <p className="text-xs font-bold text-muted uppercase tracking-wider mb-1">Registered Students</p>
+            <h3 className="text-3xl font-extrabold text-ink">{stats?.totalUsers || 0}</h3>
           </div>
-          <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 text-indigo-400 border border-indigo-500/30 flex items-center justify-center">
+          <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 text-primary-strong border border-indigo-500/30 flex items-center justify-center">
             <Users className="w-6 h-6" />
           </div>
         </div>
 
         {/* Active Online Students */}
-        <div className="bg-slate-900/80 border border-slate-800 p-6 rounded-3xl shadow-xl flex items-center justify-between">
+        <div className="bg-surface/80 border border-line p-6 rounded-3xl shadow-xl flex items-center justify-between">
           <div>
-            <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Currently Online</p>
+            <p className="text-xs font-bold text-muted uppercase tracking-wider mb-1">Currently Online</p>
             <h3 className="text-3xl font-extrabold text-emerald-400 flex items-center gap-2">
               {onlineUsers.length}
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
@@ -190,38 +190,38 @@ export default function AdminDashboard() {
         </div>
 
         {/* Projects Showcased */}
-        <div className="bg-slate-900/80 border border-slate-800 p-6 rounded-3xl shadow-xl flex items-center justify-between">
+        <div className="bg-surface/80 border border-line p-6 rounded-3xl shadow-xl flex items-center justify-between">
           <div>
-            <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Projects Showcased</p>
-            <h3 className="text-3xl font-extrabold text-white">{stats?.totalProjects || 0}</h3>
+            <p className="text-xs font-bold text-muted uppercase tracking-wider mb-1">Projects Showcased</p>
+            <h3 className="text-3xl font-extrabold text-ink">{stats?.totalProjects || 0}</h3>
           </div>
-          <div className="w-12 h-12 rounded-2xl bg-purple-500/10 text-purple-400 border border-purple-500/30 flex items-center justify-center">
+          <div className="w-12 h-12 rounded-2xl bg-purple-500/10 text-primary-strong border border-purple-500/30 flex items-center justify-center">
             <FolderGit2 className="w-6 h-6" />
           </div>
         </div>
 
         {/* Course Study Notes */}
-        <div className="bg-slate-900/80 border border-slate-800 p-6 rounded-3xl shadow-xl flex items-center justify-between">
+        <div className="bg-surface/80 border border-line p-6 rounded-3xl shadow-xl flex items-center justify-between">
           <div>
-            <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Study Notes Shared</p>
-            <h3 className="text-3xl font-extrabold text-white">{stats?.totalNotes || 0}</h3>
+            <p className="text-xs font-bold text-muted uppercase tracking-wider mb-1">Study Notes Shared</p>
+            <h3 className="text-3xl font-extrabold text-ink">{stats?.totalNotes || 0}</h3>
           </div>
-          <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-400 border border-amber-500/30 flex items-center justify-center">
+          <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-700 border border-amber-500/30 flex items-center justify-center">
             <FileText className="w-6 h-6" />
           </div>
         </div>
       </div>
 
       {/* Student Directory & Moderation Table */}
-      <div className="bg-slate-900/80 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
+      <div className="bg-surface/80 border border-line rounded-3xl p-6 shadow-xl space-y-4">
         <div className="flex items-center justify-between">
-          <h3 className="text-lg font-extrabold text-white tracking-tight">Student Directory & Moderation</h3>
-          <span className="text-xs text-slate-400 font-mono">Total Users: {students.length}</span>
+          <h3 className="text-lg font-extrabold text-ink tracking-tight">Student Directory & Moderation</h3>
+          <span className="text-xs text-muted font-mono">Total Users: {students.length}</span>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs text-slate-300">
-            <thead className="bg-slate-950 text-slate-400 uppercase font-bold text-[10px] tracking-wider">
+          <table className="w-full text-left text-xs text-ink">
+            <thead className="bg-canvas text-muted uppercase font-bold text-[10px] tracking-wider">
               <tr>
                 <th className="p-3.5 rounded-l-xl">Student Name</th>
                 <th className="p-3.5">Email</th>
@@ -230,10 +230,10 @@ export default function AdminDashboard() {
                 <th className="p-3.5 text-right rounded-r-xl">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/80 font-medium">
+            <tbody className="divide-y divide-line/80 font-medium">
               {students.length === 0 ? (
                 <tr>
-                  <td colSpan="5" className="p-8 text-center text-slate-400">
+                  <td colSpan="5" className="p-8 text-center text-muted">
                     {loadError
                       ? 'The user list is unavailable. Check the error message above and refresh after fixing the connection.'
                       : 'No registered users yet. Accounts appear here after users complete email verification and registration.'}
@@ -242,8 +242,8 @@ export default function AdminDashboard() {
               ) : students.map((student) => {
                 const isOnline = onlineUsers.includes(student._id);
                 return (
-                  <tr key={student._id} className="hover:bg-slate-800/40 transition">
-                    <td className="p-3.5 flex items-center gap-2.5 font-bold text-white">
+                  <tr key={student._id} className="hover:bg-panel/40 transition">
+                    <td className="p-3.5 flex items-center gap-2.5 font-bold text-ink">
                       {student.profilePic ? (
                         <img src={getMediaUrl(student.profilePic)} alt="" className="w-7 h-7 rounded-full object-cover border border-indigo-500/40" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                       ) : (
@@ -253,11 +253,11 @@ export default function AdminDashboard() {
                       )}
                       <span>{student.name}</span>
                     </td>
-                    <td className="p-3.5 text-slate-400">{student.email}</td>
-                    <td className="p-3.5 text-slate-400">{student.education || 'Student'}</td>
+                    <td className="p-3.5 text-muted">{student.email}</td>
+                    <td className="p-3.5 text-muted">{student.education || 'Student'}</td>
                     <td className="p-3.5">
                       <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                        isOnline ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40' : 'bg-slate-800 text-slate-400'
+                        isOnline ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40' : 'bg-panel text-muted'
                       }`}>
                         {isOnline ? '● Online' : 'Offline'}
                       </span>
@@ -265,7 +265,7 @@ export default function AdminDashboard() {
                     <td className="p-3.5 text-right">
                       <button
                         onClick={() => handleDeleteStudent(student._id, student.name)}
-                        className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition"
+                        className="p-1.5 text-muted hover:text-rose-600 hover:bg-rose-500/10 rounded-lg transition"
                         title="Delete Student Account"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -280,31 +280,31 @@ export default function AdminDashboard() {
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-        <div className="bg-slate-900/80 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
+        <div className="bg-surface/80 border border-line rounded-3xl p-6 shadow-xl space-y-4">
           <div className="flex items-center justify-between gap-3">
-            <h3 className="text-lg font-extrabold text-white tracking-tight">Project Moderation</h3>
-            <span className="text-xs text-slate-400 font-mono">{content.projects.length} projects</span>
+            <h3 className="text-lg font-extrabold text-ink tracking-tight">Project Moderation</h3>
+            <span className="text-xs text-muted font-mono">{content.projects.length} projects</span>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-300">
-              <thead className="bg-slate-950 text-slate-400 uppercase font-bold text-[10px] tracking-wider">
+            <table className="w-full text-left text-xs text-ink">
+              <thead className="bg-canvas text-muted uppercase font-bold text-[10px] tracking-wider">
                 <tr>
                   <th className="p-3 rounded-l-xl">Project</th>
                   <th className="p-3">Owner</th>
                   <th className="p-3 text-right rounded-r-xl">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/80">
+              <tbody className="divide-y divide-line/80">
                 {content.projects.length === 0 ? (
-                  <tr><td colSpan="3" className="p-6 text-center text-slate-500">No projects found.</td></tr>
+                  <tr><td colSpan="3" className="p-6 text-center text-muted">No projects found.</td></tr>
                 ) : content.projects.map((project) => (
-                  <tr key={project._id} className="hover:bg-slate-800/40">
-                    <td className="p-3 font-semibold text-white">{project.title}</td>
-                    <td className="p-3 text-slate-400">{project.owner?.name || 'Unknown user'}</td>
+                  <tr key={project._id} className="hover:bg-panel/40">
+                    <td className="p-3 font-semibold text-ink">{project.title}</td>
+                    <td className="p-3 text-muted">{project.owner?.name || 'Unknown user'}</td>
                     <td className="p-3 text-right">
                       <button
                         onClick={() => handleDeleteContent('project', project)}
-                        className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition"
+                        className="p-1.5 text-muted hover:text-rose-600 hover:bg-rose-500/10 rounded-lg transition"
                         title={`Delete project ${project.title}`}
                         aria-label={`Delete project ${project.title}`}
                       >
@@ -318,34 +318,34 @@ export default function AdminDashboard() {
           </div>
         </div>
 
-        <div className="bg-slate-900/80 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
+        <div className="bg-surface/80 border border-line rounded-3xl p-6 shadow-xl space-y-4">
           <div className="flex items-center justify-between gap-3">
-            <h3 className="text-lg font-extrabold text-white tracking-tight">Course Note Moderation</h3>
-            <span className="text-xs text-slate-400 font-mono">{content.notes.length} notes</span>
+            <h3 className="text-lg font-extrabold text-ink tracking-tight">Course Note Moderation</h3>
+            <span className="text-xs text-muted font-mono">{content.notes.length} notes</span>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-300">
-              <thead className="bg-slate-950 text-slate-400 uppercase font-bold text-[10px] tracking-wider">
+            <table className="w-full text-left text-xs text-ink">
+              <thead className="bg-canvas text-muted uppercase font-bold text-[10px] tracking-wider">
                 <tr>
                   <th className="p-3 rounded-l-xl">Note</th>
                   <th className="p-3">Uploader</th>
                   <th className="p-3 text-right rounded-r-xl">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/80">
+              <tbody className="divide-y divide-line/80">
                 {content.notes.length === 0 ? (
-                  <tr><td colSpan="3" className="p-6 text-center text-slate-500">No course notes found.</td></tr>
+                  <tr><td colSpan="3" className="p-6 text-center text-muted">No course notes found.</td></tr>
                 ) : content.notes.map((note) => (
-                  <tr key={note._id} className="hover:bg-slate-800/40">
+                  <tr key={note._id} className="hover:bg-panel/40">
                     <td className="p-3">
-                      <p className="font-semibold text-white">{note.title}</p>
-                      <p className="text-[10px] text-slate-500">{note.course}</p>
+                      <p className="font-semibold text-ink">{note.title}</p>
+                      <p className="text-[10px] text-muted">{note.course}</p>
                     </td>
-                    <td className="p-3 text-slate-400">{note.uploadedBy?.name || 'Unknown user'}</td>
+                    <td className="p-3 text-muted">{note.uploadedBy?.name || 'Unknown user'}</td>
                     <td className="p-3 text-right">
                       <button
                         onClick={() => handleDeleteContent('note', note)}
-                        className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition"
+                        className="p-1.5 text-muted hover:text-rose-600 hover:bg-rose-500/10 rounded-lg transition"
                         title={`Delete note ${note.title}`}
                         aria-label={`Delete note ${note.title}`}
                       >

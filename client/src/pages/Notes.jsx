@@ -78,23 +78,23 @@ export default function Notes() {
   return (
     <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-5 sm:space-y-8">
       {/* Hero Header Banner */}
-      <div className="relative rounded-2xl sm:rounded-3xl p-5 sm:p-12 overflow-hidden border border-slate-800 bg-gradient-to-br from-indigo-950/80 via-slate-900/90 to-purple-950/80 shadow-2xl">
+      <div className="relative rounded-2xl sm:rounded-3xl p-5 sm:p-12 overflow-hidden border border-line bg-gradient-to-br from-indigo-950/80 via-surface/90 to-purple-950/80 shadow-2xl">
         <div className="absolute top-0 right-0 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl -z-0 pointer-events-none"></div>
 
         <div className="relative z-10 max-w-3xl">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 text-xs font-bold mb-4">
-            <Sparkles className="w-3.5 h-3.5 text-indigo-400 fill-indigo-400" />
+          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/30 text-primary-strong text-xs font-bold mb-4">
+            <Sparkles className="w-3.5 h-3.5 text-primary-strong fill-indigo-400" />
             <span>Centralized Academic Knowledge Base</span>
           </div>
 
-          <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-white leading-tight mb-4">
+          <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-ink leading-tight mb-4">
             Course Notes & Exam Guides. <br />
-            <span className="bg-gradient-to-r from-indigo-400 via-purple-300 to-pink-400 bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-primary-strong to-primary bg-clip-text text-transparent">
               Shared by Top Students.
             </span>
           </h1>
 
-          <p className="text-sm sm:text-base text-slate-300 leading-relaxed mb-6">
+          <p className="text-sm sm:text-base text-ink leading-relaxed mb-6">
             Access verified lecture notes, revision PDFs, and past exam guides uploaded by senior students across computer science courses.
           </p>
 
@@ -111,13 +111,13 @@ export default function Notes() {
       <div className="space-y-4">
         {/* Search Bar */}
         <div className="relative w-full max-w-2xl mx-auto">
-          <Search className="w-5 h-5 text-slate-500 absolute left-4 top-3.5" />
+          <Search className="w-5 h-5 text-muted absolute left-4 top-3.5" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => { clearSharedNote(); setSearchQuery(e.target.value); }}
             placeholder="Search notes by title, course, or tags (e.g. Normalization, 3NF)..."
-            className="w-full pl-12 pr-4 py-3 bg-slate-900/80 border border-slate-800 rounded-2xl text-white text-sm focus:outline-none focus:border-indigo-500 shadow-xl transition backdrop-blur-xl"
+            className="w-full pl-12 pr-4 py-3 bg-surface/80 border border-line rounded-2xl text-ink text-sm focus:outline-none focus:border-indigo-500 shadow-xl transition backdrop-blur-xl"
           />
         </div>
 
@@ -130,7 +130,7 @@ export default function Notes() {
               className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition border ${
                 selectedCourse === course
                   ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white border-indigo-500 shadow-lg shadow-indigo-600/25'
-                  : 'bg-slate-900/60 text-slate-400 border-slate-800 hover:text-slate-200 hover:bg-slate-800'
+                  : 'bg-surface/60 text-muted border-line hover:text-ink hover:bg-panel'
               }`}
             >
               {course}
@@ -141,7 +141,7 @@ export default function Notes() {
 
       {/* Notes Grid */}
       {sharedNoteId && (
-        <button onClick={clearSharedNote} className="text-sm text-indigo-300 hover:underline">Show all notes</button>
+        <button onClick={clearSharedNote} className="text-sm text-primary-strong hover:underline">Show all notes</button>
       )}
       {actionError && (
         <div role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
@@ -150,20 +150,20 @@ export default function Notes() {
       )}
 
       {loading ? (
-        <div className="py-20 text-center text-slate-400 flex items-center justify-center gap-2">
+        <div className="py-20 text-center text-muted flex items-center justify-center gap-2">
           <div className="w-5 h-5 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></div>
           <span>Loading course notes...</span>
         </div>
       ) : loadError && notes.length === 0 ? (
-        <div role="alert" className="py-12 text-center text-rose-300">
+        <div role="alert" className="py-12 text-center text-rose-600">
           <p>{loadError}</p>
           <button onClick={retry} className="mt-3 underline">Try again</button>
         </div>
       ) : notes.length === 0 ? (
-        <div className="py-20 text-center bg-slate-900/40 border border-slate-800/80 rounded-3xl">
-          <BookOpen className="w-12 h-12 text-slate-600 mx-auto mb-3 opacity-50" />
-          <h3 className="text-lg font-bold text-slate-300">No Course Notes Found</h3>
-          <p className="text-xs text-slate-500 mt-1">Be the first student to upload notes for this course!</p>
+        <div className="py-20 text-center bg-surface/40 border border-line/80 rounded-3xl">
+          <BookOpen className="w-12 h-12 text-muted mx-auto mb-3 opacity-50" />
+          <h3 className="text-lg font-bold text-ink">No Course Notes Found</h3>
+          <p className="text-xs text-muted mt-1">Be the first student to upload notes for this course!</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -179,7 +179,7 @@ export default function Notes() {
         </div>
       )}
       {hasMore && !sharedNoteId && <div className="text-center">
-        {loadError && <p role="alert" className="text-rose-300">{loadError}</p>}
+        {loadError && <p role="alert" className="text-rose-600">{loadError}</p>}
         <button onClick={loadError ? retry : loadMore} disabled={loadingMore} className="rounded-xl bg-indigo-600 px-5 py-2 text-sm font-bold text-white disabled:opacity-50">
           {loadingMore ? 'Loading…' : loadError ? 'Retry' : 'Load more'}
         </button>

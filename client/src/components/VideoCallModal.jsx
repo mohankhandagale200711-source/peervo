@@ -442,31 +442,31 @@ export default function VideoCallModal({ activeChat, isOpen, onClose, incomingCa
 
   return (
     <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-start sm:items-center justify-center overflow-y-auto p-2 sm:p-4">
-      <div className="bg-slate-900 border border-slate-800 w-full max-w-4xl max-h-[calc(100dvh-1rem)] rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-2xl relative flex flex-col justify-between overflow-y-auto">
+      <div className="bg-surface border border-line w-full max-w-4xl max-h-[calc(100dvh-1rem)] rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-2xl relative flex flex-col justify-between overflow-y-auto">
         {/* Modal Header */}
-        <div className="flex items-center justify-between border-b border-slate-800/80 pb-4 mb-4">
+        <div className="flex items-center justify-between border-b border-line/80 pb-4 mb-4">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-indigo-600/20 text-indigo-400 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-indigo-600/20 text-primary-strong flex items-center justify-center">
               <Video className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="font-extrabold text-white text-base">
+              <h3 className="font-extrabold text-ink text-base">
                 WebRTC Live Video & Pair Programming
               </h3>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-muted">
                 {otherUser ? `Calling ${otherUser.name}` : callerName ? `Call with ${callerName}` : 'Peer-to-Peer Stream'}
               </p>
             </div>
           </div>
 
-          <button onClick={leaveCall} className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800">
+          <button onClick={leaveCall} className="text-muted hover:text-ink p-1 rounded-lg hover:bg-panel">
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Error Banner */}
         {callError && (
-          <div className="mb-4 p-3 bg-rose-500/10 border border-rose-500/30 rounded-2xl text-rose-300 text-xs font-semibold flex items-center gap-2">
+          <div className="mb-4 p-3 bg-rose-500/10 border border-rose-500/30 rounded-2xl text-rose-600 text-xs font-semibold flex items-center gap-2">
             <AlertCircle className="w-4 h-4 flex-shrink-0" />
             <span>{callError}</span>
           </div>
@@ -476,10 +476,10 @@ export default function VideoCallModal({ activeChat, isOpen, onClose, incomingCa
         {receivingCall && !callAccepted && (
           <div className="bg-indigo-600/20 border border-indigo-500/40 p-4 rounded-2xl flex items-center justify-between mb-4 animate-bounce">
             <div className="flex items-center gap-3">
-              <PhoneCall className="w-6 h-6 text-indigo-400 animate-pulse" />
+              <PhoneCall className="w-6 h-6 text-primary-strong animate-pulse" />
               <div>
-                <p className="text-sm font-bold text-white">{callerName} is calling you...</p>
-                <p className="text-xs text-indigo-300">Click Answer to start live video pair programming</p>
+                <p className="text-sm font-bold text-ink">{callerName} is calling you...</p>
+                <p className="text-xs text-primary-strong">Click Answer to start live video pair programming</p>
               </div>
             </div>
             <button
@@ -494,15 +494,15 @@ export default function VideoCallModal({ activeChat, isOpen, onClose, incomingCa
         {/* Video Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 flex-1 min-h-0 mb-4 sm:mb-6">
           {/* My Video Stream */}
-          <div className="relative bg-slate-950 rounded-2xl overflow-hidden border border-slate-800 flex items-center justify-center min-h-[160px] sm:min-h-[220px]">
+          <div className="relative bg-canvas rounded-2xl overflow-hidden border border-line flex items-center justify-center min-h-[160px] sm:min-h-[220px]">
             <video playsInline muted ref={myVideoRef} autoPlay className="w-full h-full object-cover" />
-            <span className="absolute bottom-3 left-3 bg-slate-900/80 backdrop-blur text-slate-200 px-3 py-1 rounded-lg text-xs font-semibold">
+            <span className="absolute bottom-3 left-3 bg-surface/80 backdrop-blur text-ink px-3 py-1 rounded-lg text-xs font-semibold">
               You {isScreenSharing && '(Screen Sharing)'}
             </span>
           </div>
 
           {/* Remote Peer Video Stream */}
-          <div className="relative bg-slate-950 rounded-2xl overflow-hidden border border-slate-800 flex items-center justify-center min-h-[160px] sm:min-h-[220px]">
+          <div className="relative bg-canvas rounded-2xl overflow-hidden border border-line flex items-center justify-center min-h-[160px] sm:min-h-[220px]">
             <video
               playsInline
               ref={userVideoRef}
@@ -525,13 +525,13 @@ export default function VideoCallModal({ activeChat, isOpen, onClose, incomingCa
                 </button>
               )
             ) : (
-              <div className="text-center p-6 text-slate-500">
+              <div className="text-center p-6 text-muted">
                 <Sparkles className="w-10 h-10 mx-auto mb-2 opacity-40 animate-pulse" />
                 <p className="text-xs">Waiting for peer video stream...</p>
               </div>
             )}
             {callAccepted && (
-              <span className="absolute bottom-3 left-3 bg-slate-900/80 backdrop-blur text-slate-200 px-3 py-1 rounded-lg text-xs font-semibold">
+              <span className="absolute bottom-3 left-3 bg-surface/80 backdrop-blur text-ink px-3 py-1 rounded-lg text-xs font-semibold">
                 {otherUser?.name || callerName || 'Peer'}
               </span>
             )}
@@ -539,7 +539,7 @@ export default function VideoCallModal({ activeChat, isOpen, onClose, incomingCa
         </div>
 
         {/* Video Call Controls Bar */}
-        <div className="flex items-center justify-center gap-3 pt-3 border-t border-slate-800">
+        <div className="flex items-center justify-center gap-3 pt-3 border-t border-line">
           {!callAccepted && !stream && !receivingCall && (
             <button
               onClick={callStudent}
@@ -555,7 +555,7 @@ export default function VideoCallModal({ activeChat, isOpen, onClose, incomingCa
               <button
                 onClick={toggleMute}
                 className={`p-3.5 rounded-2xl transition ${
-                  isAudioMuted ? 'bg-rose-600 text-white' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+                  isAudioMuted ? 'bg-rose-600 text-white' : 'bg-panel text-ink hover:bg-line'
                 }`}
                 title={isAudioMuted ? 'Unmute Mic' : 'Mute Mic'}
               >
@@ -565,7 +565,7 @@ export default function VideoCallModal({ activeChat, isOpen, onClose, incomingCa
               <button
                 onClick={toggleVideo}
                 className={`p-3.5 rounded-2xl transition ${
-                  isVideoOff ? 'bg-rose-600 text-white' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+                  isVideoOff ? 'bg-rose-600 text-white' : 'bg-panel text-ink hover:bg-line'
                 }`}
                 title={isVideoOff ? 'Turn Camera On' : 'Turn Camera Off'}
               >
@@ -575,7 +575,7 @@ export default function VideoCallModal({ activeChat, isOpen, onClose, incomingCa
               <button
                 onClick={toggleScreenShare}
                 className={`p-3.5 rounded-2xl transition ${
-                  isScreenSharing ? 'bg-indigo-600 text-white shadow-lg' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+                  isScreenSharing ? 'bg-indigo-600 text-white shadow-lg' : 'bg-panel text-ink hover:bg-line'
                 }`}
                 title={isScreenSharing ? 'Stop Screen Share' : 'Share Screen'}
               >

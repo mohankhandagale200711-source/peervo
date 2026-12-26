@@ -238,19 +238,19 @@ echo "Primary Tech: " . implode(", ", $skills);
 
   return (
     <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-start sm:items-center justify-center overflow-y-auto p-2 sm:p-4">
-      <div className="bg-slate-900 border border-slate-800 w-full max-w-5xl max-h-[calc(100dvh-1rem)] rounded-2xl sm:rounded-3xl p-3 sm:p-6 shadow-2xl relative flex flex-col justify-between h-[calc(100dvh-1rem)] sm:h-[85vh] overflow-y-auto">
+      <div className="bg-surface border border-line w-full max-w-5xl max-h-[calc(100dvh-1rem)] rounded-2xl sm:rounded-3xl p-3 sm:p-6 shadow-2xl relative flex flex-col justify-between h-[calc(100dvh-1rem)] sm:h-[85vh] overflow-y-auto">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line pb-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-indigo-600/20 text-indigo-400 flex items-center justify-center font-bold">
+            <div className="w-10 h-10 rounded-2xl bg-indigo-600/20 text-primary-strong flex items-center justify-center font-bold">
               <Code2 className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-extrabold text-white text-base flex items-center gap-2">
+              <h3 className="font-extrabold text-ink text-base flex items-center gap-2">
                 Multi-Language Live Playground
-                <Sparkles className="w-4 h-4 text-indigo-400" />
+                <Sparkles className="w-4 h-4 text-primary-strong" />
               </h3>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-muted">
                 8 Languages Supported • Real-Time Socket Sync & Execution
               </p>
             </div>
@@ -260,7 +260,7 @@ echo "Primary Tech: " . implode(", ", $skills);
             <select
               value={language}
               onChange={(e) => handleLanguageSelect(e.target.value)}
-              className="bg-slate-800 border border-slate-700 text-indigo-300 text-xs px-3 py-1.5 rounded-xl font-bold focus:outline-none"
+              className="bg-panel border border-line text-primary-strong text-xs px-3 py-1.5 rounded-xl font-bold focus:outline-none"
             >
               <option value="javascript">JavaScript (Node.js)</option>
               <option value="typescript">TypeScript</option>
@@ -274,13 +274,13 @@ echo "Primary Tech: " . implode(", ", $skills);
 
             <button
               onClick={copyCode}
-              className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl transition"
+              className="p-2 bg-panel hover:bg-line text-ink rounded-xl transition"
               title="Copy Code"
             >
               {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
             </button>
 
-            <button onClick={onClose} className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-slate-800">
+            <button onClick={onClose} className="p-2 text-muted hover:text-ink rounded-xl hover:bg-panel">
               <X className="w-5 h-5" />
             </button>
           </div>
@@ -289,10 +289,10 @@ echo "Primary Tech: " . implode(", ", $skills);
         {/* Playground Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 grid-rows-[repeat(2,minmax(0,1fr))] md:grid-rows-1 gap-3 sm:gap-4 flex-1 min-h-0 my-3 sm:my-4 overflow-hidden">
           {/* Code Editor */}
-          <div className="flex min-h-0 flex-col bg-slate-950 border border-slate-800 rounded-2xl overflow-hidden shadow-inner">
-            <div className="bg-slate-900/80 px-4 py-2 border-b border-slate-800 flex items-center justify-between text-xs text-slate-400 font-mono">
+          <div className="flex min-h-0 flex-col bg-canvas border border-line rounded-2xl overflow-hidden shadow-inner">
+            <div className="bg-surface/80 px-4 py-2 border-b border-line flex items-center justify-between text-xs text-muted font-mono">
               <span>main.{language === 'javascript' ? 'js' : language === 'typescript' ? 'ts' : language === 'html' ? 'html' : language === 'python' ? 'py' : language === 'cpp' ? 'cpp' : language === 'java' ? 'java' : language === 'sql' ? 'sql' : 'php'}</span>
-              <span className="text-[10px] text-indigo-400">● Socket Sync Active</span>
+              <span className="text-[10px] text-primary-strong">● Socket Sync Active</span>
             </div>
 
             <textarea
@@ -300,17 +300,17 @@ echo "Primary Tech: " . implode(", ", $skills);
               onChange={(e) => handleCodeChange(e.target.value)}
               placeholder="Write your code here..."
               spellCheck="false"
-              className="flex-1 p-4 bg-transparent text-indigo-100 font-mono text-xs sm:text-sm focus:outline-none resize-none leading-relaxed"
+              className="flex-1 p-4 bg-transparent text-primary-strong font-mono text-xs sm:text-sm focus:outline-none resize-none leading-relaxed"
             ></textarea>
           </div>
 
           {/* Terminal / Preview Output */}
-          <div className="flex min-h-0 flex-col bg-slate-950 border border-slate-800 rounded-2xl overflow-hidden shadow-inner">
-            <div className="bg-slate-900/80 px-4 py-2 border-b border-slate-800 flex items-center justify-between text-xs text-slate-400 font-mono">
+          <div className="flex min-h-0 flex-col bg-canvas border border-line rounded-2xl overflow-hidden shadow-inner">
+            <div className="bg-surface/80 px-4 py-2 border-b border-line flex items-center justify-between text-xs text-muted font-mono">
               <span className="flex items-center gap-1.5">
-                <Terminal className="w-3.5 h-3.5 text-indigo-400" /> Output Console
+                <Terminal className="w-3.5 h-3.5 text-primary-strong" /> Output Console
               </span>
-              <button onClick={() => setOutput('')} className="hover:text-white">
+              <button onClick={() => setOutput('')} className="hover:text-ink">
                 Clear
               </button>
             </div>
@@ -325,8 +325,8 @@ echo "Primary Tech: " . implode(", ", $skills);
             ) : (
               <div className="flex-1 flex flex-col overflow-hidden">
                 {['python', 'cpp', 'java', 'sql', 'php'].includes(language) && (
-                  <div className="px-4 py-2 border-b border-slate-800 bg-slate-900/40">
-                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                  <div className="px-4 py-2 border-b border-line bg-surface/40">
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-muted mb-1">
                       Program Input (stdin) — optional
                     </label>
                     <textarea
@@ -334,7 +334,7 @@ echo "Primary Tech: " . implode(", ", $skills);
                       value={stdin}
                       onChange={(e) => setStdin(e.target.value)}
                       placeholder="Enter inputs separated by spaces or new lines (e.g. 5 10)"
-                      className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-200 focus:outline-none focus:border-indigo-500 resize-none"
+                      className="w-full bg-canvas border border-line rounded-lg px-2.5 py-1.5 text-xs font-mono text-ink focus:outline-none focus:border-indigo-500 resize-none"
                     />
                   </div>
                 )}
@@ -347,8 +347,8 @@ echo "Primary Tech: " . implode(", ", $skills);
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between pt-3 border-t border-slate-800">
-          <p className="text-xs text-slate-400 hidden sm:block">
+        <div className="flex items-center justify-between pt-3 border-t border-line">
+          <p className="text-xs text-muted hidden sm:block">
             Edits are broadcast live to all members in this chat room.
           </p>
 

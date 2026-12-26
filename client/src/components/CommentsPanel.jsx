@@ -58,26 +58,26 @@ export default function CommentsPanel({ type, itemId }) {
       notify('Comment deleted.');
     } catch (err) { notify(err.response?.data?.message || 'Could not delete comment.', 'error'); }
   };
-  const renderComment = (comment, reply = false) => <div key={comment._id} className={`rounded-xl bg-slate-950/70 p-3 ${reply ? 'ml-5 mt-2' : ''}`}>
-    <p className="text-xs font-bold text-indigo-300">{comment.author?.name || 'Student'} <span className="font-normal text-slate-500">· {new Date(comment.createdAt).toLocaleDateString()}</span></p>
-    <p className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-200">{comment.text}</p>
-    {user && <div className="mt-2 flex gap-3 text-xs text-slate-400">
+  const renderComment = (comment, reply = false) => <div key={comment._id} className={`rounded-xl bg-canvas/70 p-3 ${reply ? 'ml-5 mt-2' : ''}`}>
+    <p className="text-xs font-bold text-primary-strong">{comment.author?.name || 'Student'} <span className="font-normal text-muted">· {new Date(comment.createdAt).toLocaleDateString()}</span></p>
+    <p className="mt-1 whitespace-pre-wrap break-words text-sm text-ink">{comment.text}</p>
+    {user && <div className="mt-2 flex gap-3 text-xs text-muted">
       {!reply && <button onClick={() => { setReplyTo(comment._id); setEditing(null); setText(''); }}>Reply</button>}
       {(comment.author?._id || comment.author)?.toString() === user?._id?.toString() && <>
         <button onClick={() => { setEditing(comment._id); setReplyTo(null); setText(comment.text); }}>Edit</button>
-        <button onClick={() => remove(comment)} className="text-rose-300">Delete</button>
+        <button onClick={() => remove(comment)} className="text-rose-600">Delete</button>
       </>}
     </div>}
   </div>;
 
-  return <section className="mt-4 space-y-3 border-t border-slate-800 pt-4">
-    <h4 className="font-bold text-white">Discussion</h4>
-    {loading ? <p className="text-xs text-slate-400">Loading comments…</p> : error ? <p role="alert" className="text-xs text-rose-300">{error} <button onClick={() => setLoadAttempt((n) => n + 1)} className="underline">Retry</button></p> :
-      comments.length === 0 ? <p className="text-xs text-slate-400">Be the first to comment.</p> : comments.filter((c) => !c.parentId).map((root) =>
+  return <section className="mt-4 space-y-3 border-t border-line pt-4">
+    <h4 className="font-bold text-ink">Discussion</h4>
+    {loading ? <p className="text-xs text-muted">Loading comments…</p> : error ? <p role="alert" className="text-xs text-rose-600">{error} <button onClick={() => setLoadAttempt((n) => n + 1)} className="underline">Retry</button></p> :
+      comments.length === 0 ? <p className="text-xs text-muted">Be the first to comment.</p> : comments.filter((c) => !c.parentId).map((root) =>
         <Fragment key={root._id}>{renderComment(root)}{comments.filter((c) => c.parentId === root._id).map((c) => renderComment(c, true))}</Fragment>)}
     {user && !loading && !error && <form onSubmit={submit} className="space-y-2">
-      {(replyTo || editing) && <div className="text-xs text-indigo-300">{editing ? 'Editing comment' : 'Replying to comment'} <button type="button" onClick={reset} className="underline">Cancel</button></div>}
-      <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} placeholder="Write a comment…" required className="w-full rounded-xl bg-slate-800 p-3 text-sm text-white" />
+      {(replyTo || editing) && <div className="text-xs text-primary-strong">{editing ? 'Editing comment' : 'Replying to comment'} <button type="button" onClick={reset} className="underline">Cancel</button></div>}
+      <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} placeholder="Write a comment…" required className="w-full rounded-xl bg-panel p-3 text-sm text-ink" />
       <button disabled={busy || !text.trim()} className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{editing ? 'Save edit' : 'Post comment'}</button>
     </form>}
   </section>;

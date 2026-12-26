@@ -315,29 +315,29 @@ export default function AudioCallModal({ activeChat, isOpen, onClose, incomingCa
       {/* Hidden Audio Output Tag */}
       <audio ref={remoteAudioRef} autoPlay />
 
-      <div className="bg-slate-900 border border-slate-800 w-full max-w-md max-h-[calc(100dvh-1rem)] rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-2xl relative flex flex-col justify-between items-center overflow-y-auto">
+      <div className="bg-surface border border-line w-full max-w-md max-h-[calc(100dvh-1rem)] rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-2xl relative flex flex-col justify-between items-center overflow-y-auto">
         {/* Header */}
-        <div className="w-full flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+        <div className="w-full flex items-center justify-between border-b border-line pb-3 mb-4">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-xl bg-emerald-600/20 text-emerald-400 flex items-center justify-center">
               <Phone className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="font-extrabold text-white text-sm">
+              <h3 className="font-extrabold text-ink text-sm">
                 WebRTC Audio Call
               </h3>
-              <p className="text-[11px] text-slate-400">High-Definition Voice Stream</p>
+              <p className="text-[11px] text-muted">High-Definition Voice Stream</p>
             </div>
           </div>
 
-          <button onClick={leaveCall} className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800">
+          <button onClick={leaveCall} className="text-muted hover:text-ink p-1 rounded-lg hover:bg-panel">
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Error Banner */}
         {callError && (
-          <div className="w-full mb-4 p-3 bg-rose-500/10 border border-rose-500/30 rounded-2xl text-rose-300 text-xs font-semibold flex items-center gap-2">
+          <div className="w-full mb-4 p-3 bg-rose-500/10 border border-rose-500/30 rounded-2xl text-rose-600 text-xs font-semibold flex items-center gap-2">
             <AlertCircle className="w-4 h-4 flex-shrink-0" />
             <span>{callError}</span>
           </div>
@@ -349,7 +349,7 @@ export default function AudioCallModal({ activeChat, isOpen, onClose, incomingCa
             <div className="flex items-center gap-3">
               <PhoneCall className="w-6 h-6 text-emerald-400 animate-pulse" />
               <div>
-                <p className="text-xs font-bold text-white">{callerName} is calling...</p>
+                <p className="text-xs font-bold text-ink">{callerName} is calling...</p>
                 <p className="text-[10px] text-emerald-300">Incoming Audio Call</p>
               </div>
             </div>
@@ -370,16 +370,16 @@ export default function AudioCallModal({ activeChat, isOpen, onClose, incomingCa
               <img
                 src={getMediaUrl(otherUser.profilePic)}
                 alt=""
-                className="w-24 h-24 rounded-full object-cover border-4 border-slate-800 relative z-10 shadow-2xl"
+                className="w-24 h-24 rounded-full object-cover border-4 border-line relative z-10 shadow-2xl"
               />
             ) : (
-              <div className="w-24 h-24 rounded-full bg-gradient-to-tr from-emerald-600 to-teal-600 flex items-center justify-center text-white font-extrabold text-2xl border-4 border-slate-800 relative z-10 shadow-2xl">
+              <div className="w-24 h-24 rounded-full bg-gradient-to-tr from-emerald-600 to-teal-600 flex items-center justify-center text-white font-extrabold text-2xl border-4 border-line relative z-10 shadow-2xl">
                 {(otherUser?.name || callerName || 'U').charAt(0)}
               </div>
             )}
           </div>
 
-          <h4 className="text-lg font-extrabold text-white mt-4">{otherUser?.name || callerName || 'Student Peer'}</h4>
+          <h4 className="text-lg font-extrabold text-ink mt-4">{otherUser?.name || callerName || 'Student Peer'}</h4>
           <p className="text-xs text-emerald-400 font-semibold mt-1 flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
             {callAccepted ? 'Voice Call Connected' : receivingCall ? 'Incoming Audio Call...' : stream ? 'Ringing...' : 'Ready to Call'}
@@ -387,7 +387,7 @@ export default function AudioCallModal({ activeChat, isOpen, onClose, incomingCa
         </div>
 
         {/* Action Controls */}
-        <div className="flex items-center justify-center gap-4 w-full pt-4 border-t border-slate-800">
+        <div className="flex items-center justify-center gap-4 w-full pt-4 border-t border-line">
           {!callAccepted && !stream && !receivingCall && (
             <button
               onClick={callStudentAudio}
@@ -403,7 +403,7 @@ export default function AudioCallModal({ activeChat, isOpen, onClose, incomingCa
               <button
                 onClick={toggleMute}
                 className={`p-3.5 rounded-2xl transition ${
-                  isAudioMuted ? 'bg-rose-600 text-white' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+                  isAudioMuted ? 'bg-rose-600 text-white' : 'bg-panel text-ink hover:bg-line'
                 }`}
                 title={isAudioMuted ? 'Unmute Microphone' : 'Mute Microphone'}
               >
@@ -413,7 +413,7 @@ export default function AudioCallModal({ activeChat, isOpen, onClose, incomingCa
               <button
                 onClick={toggleSpeaker}
                 className={`p-3.5 rounded-2xl transition ${
-                  isSpeakerMuted ? 'bg-amber-600 text-white' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+                  isSpeakerMuted ? 'bg-amber-600 text-white' : 'bg-panel text-ink hover:bg-line'
                 }`}
                 title={isSpeakerMuted ? 'Unmute Audio' : 'Mute Audio'}
               >

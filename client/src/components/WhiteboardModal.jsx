@@ -204,19 +204,19 @@ export default function WhiteboardModal({ activeChat, isOpen, onClose }) {
 
   return (
     <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-start sm:items-center justify-center overflow-y-auto p-2 sm:p-4">
-      <div className="bg-slate-900 border border-slate-800 w-full max-w-5xl max-h-[calc(100dvh-1rem)] rounded-2xl sm:rounded-3xl p-3 sm:p-6 shadow-2xl relative flex flex-col justify-between h-[calc(100dvh-1rem)] sm:h-[85vh] overflow-y-auto">
+      <div className="bg-surface border border-line w-full max-w-5xl max-h-[calc(100dvh-1rem)] rounded-2xl sm:rounded-3xl p-3 sm:p-6 shadow-2xl relative flex flex-col justify-between h-[calc(100dvh-1rem)] sm:h-[85vh] overflow-y-auto">
         {/* Header Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line pb-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-indigo-600/20 text-indigo-400 flex items-center justify-center font-bold">
+            <div className="w-10 h-10 rounded-2xl bg-indigo-600/20 text-primary-strong flex items-center justify-center font-bold">
               <Palette className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-extrabold text-white text-base flex items-center gap-2">
+              <h3 className="font-extrabold text-ink text-base flex items-center gap-2">
                 Real-Time Whiteboard & Diagram Canvas
-                <Sparkles className="w-4 h-4 text-indigo-400" />
+                <Sparkles className="w-4 h-4 text-primary-strong" />
               </h3>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-muted">
                 Collaborative Architecture & Flowchart Drawing
               </p>
             </div>
@@ -225,7 +225,7 @@ export default function WhiteboardModal({ activeChat, isOpen, onClose }) {
           <div className="flex items-center gap-2">
             <button
               onClick={downloadCanvas}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-xl border border-slate-700 transition"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-panel hover:bg-line text-ink text-xs font-bold rounded-xl border border-line transition"
               title="Download Canvas Image"
             >
               <Download className="w-3.5 h-3.5" /> Save PNG
@@ -233,26 +233,26 @@ export default function WhiteboardModal({ activeChat, isOpen, onClose }) {
 
             <button
               onClick={clearCanvas}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-xs font-bold rounded-xl border border-rose-500/30 transition"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-rose-500/20 hover:bg-rose-500/30 text-rose-600 text-xs font-bold rounded-xl border border-rose-500/30 transition"
               title="Clear Canvas"
             >
               <Trash2 className="w-3.5 h-3.5" /> Clear
             </button>
 
-            <button onClick={onClose} className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-slate-800">
+            <button onClick={onClose} className="p-2 text-muted hover:text-ink rounded-xl hover:bg-panel">
               <X className="w-5 h-5" />
             </button>
           </div>
         </div>
 
         {/* Drawing Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-950/80 p-3 rounded-2xl border border-slate-800 my-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 bg-canvas/80 p-3 rounded-2xl border border-line my-3">
           {/* Tools Selector */}
-          <div className="flex items-center gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800">
+          <div className="flex items-center gap-1 bg-surface p-1 rounded-xl border border-line">
             <button
               onClick={() => setTool('brush')}
               className={`p-2 rounded-lg text-xs font-bold transition flex items-center gap-1 ${
-                tool === 'brush' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-slate-200'
+                tool === 'brush' ? 'bg-indigo-600 text-white' : 'text-muted hover:text-ink'
               }`}
               title="Brush Pen"
             >
@@ -262,7 +262,7 @@ export default function WhiteboardModal({ activeChat, isOpen, onClose }) {
             <button
               onClick={() => setTool('rectangle')}
               className={`p-2 rounded-lg text-xs font-bold transition ${
-                tool === 'rectangle' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-slate-200'
+                tool === 'rectangle' ? 'bg-indigo-600 text-white' : 'text-muted hover:text-ink'
               }`}
               title="Rectangle"
             >
@@ -272,7 +272,7 @@ export default function WhiteboardModal({ activeChat, isOpen, onClose }) {
             <button
               onClick={() => setTool('circle')}
               className={`p-2 rounded-lg text-xs font-bold transition ${
-                tool === 'circle' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-slate-200'
+                tool === 'circle' ? 'bg-indigo-600 text-white' : 'text-muted hover:text-ink'
               }`}
               title="Circle"
             >
@@ -282,7 +282,7 @@ export default function WhiteboardModal({ activeChat, isOpen, onClose }) {
             <button
               onClick={() => setTool('line')}
               className={`p-2 rounded-lg text-xs font-bold transition ${
-                tool === 'line' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-slate-200'
+                tool === 'line' ? 'bg-indigo-600 text-white' : 'text-muted hover:text-ink'
               }`}
               title="Line"
             >
@@ -292,7 +292,7 @@ export default function WhiteboardModal({ activeChat, isOpen, onClose }) {
             <button
               onClick={() => setTool('eraser')}
               className={`p-2 rounded-lg text-xs font-bold transition ${
-                tool === 'eraser' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-slate-200'
+                tool === 'eraser' ? 'bg-indigo-600 text-white' : 'text-muted hover:text-ink'
               }`}
               title="Eraser"
             >
@@ -302,7 +302,7 @@ export default function WhiteboardModal({ activeChat, isOpen, onClose }) {
 
           {/* Color Palette Picker */}
           <div className="flex items-center gap-2">
-            <span className="text-xs text-slate-400 font-semibold hidden sm:inline">Color:</span>
+            <span className="text-xs text-muted font-semibold hidden sm:inline">Color:</span>
             <div className="flex items-center gap-1.5">
               {colors.map((c) => (
                 <button
@@ -319,11 +319,11 @@ export default function WhiteboardModal({ activeChat, isOpen, onClose }) {
 
           {/* Line Width */}
           <div className="flex items-center gap-2">
-            <span className="text-xs text-slate-400 font-semibold hidden sm:inline">Stroke:</span>
+            <span className="text-xs text-muted font-semibold hidden sm:inline">Stroke:</span>
             <select
               value={lineWidth}
               onChange={(e) => setLineWidth(Number(e.target.value))}
-              className="bg-slate-900 border border-slate-800 text-white text-xs px-2.5 py-1.5 rounded-xl font-bold focus:outline-none"
+              className="bg-surface border border-line text-ink text-xs px-2.5 py-1.5 rounded-xl font-bold focus:outline-none"
             >
               <option value={2}>Thin (2px)</option>
               <option value={4}>Medium (4px)</option>
@@ -334,7 +334,7 @@ export default function WhiteboardModal({ activeChat, isOpen, onClose }) {
         </div>
 
         {/* Live Canvas Area */}
-        <div className="flex-1 min-h-[200px] bg-slate-950 rounded-2xl overflow-auto border border-slate-800 relative cursor-crosshair shadow-inner">
+        <div className="flex-1 min-h-[200px] bg-canvas rounded-2xl overflow-auto border border-line relative cursor-crosshair shadow-inner">
           <canvas
             ref={canvasRef}
             width={1000}

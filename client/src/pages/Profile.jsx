@@ -112,11 +112,11 @@ export default function Profile() {
   };
 
   if (loading) {
-    return <div className="py-20 text-center text-slate-400">Loading student profile...</div>;
+    return <div className="py-20 text-center text-muted">Loading student profile...</div>;
   }
 
   if (!student) {
-    return <div className="py-20 text-center text-rose-400 font-semibold">Student profile not found.</div>;
+    return <div className="py-20 text-center text-rose-600 font-semibold">Student profile not found.</div>;
   }
 
   return (
@@ -125,13 +125,13 @@ export default function Profile() {
       <ProfileCard student={student} onEditClick={() => setShowEditModal(true)} />
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-800 pb-3">
+      <div className="flex items-center gap-2 border-b border-line pb-3">
         <button
           onClick={() => setActiveTab('projects')}
           className={`flex items-center gap-2 px-5 py-2.5 rounded-2xl text-sm font-bold transition ${
             activeTab === 'projects'
               ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30'
-              : 'text-slate-400 hover:text-slate-200 bg-slate-900 border border-slate-800'
+              : 'text-muted hover:text-ink bg-surface border border-line'
           }`}
         >
           <FolderGit2 className="w-4 h-4" /> Projects ({student.projects?.length || 0})
@@ -141,7 +141,7 @@ export default function Profile() {
           className={`flex items-center gap-2 px-5 py-2.5 rounded-2xl text-sm font-bold transition ${
             activeTab === 'notes'
               ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30'
-              : 'text-slate-400 hover:text-slate-200 bg-slate-900 border border-slate-800'
+              : 'text-muted hover:text-ink bg-surface border border-line'
           }`}
         >
           <FileText className="w-4 h-4" /> Course Notes ({student.notes?.length || 0})
@@ -158,8 +158,8 @@ export default function Profile() {
             ))}
           </div>
         ) : (
-          <div className="py-16 text-center bg-slate-900/40 border border-slate-800 rounded-3xl">
-            <p className="text-sm text-slate-400">No showcase projects posted yet.</p>
+          <div className="py-16 text-center bg-surface/40 border border-line rounded-3xl">
+            <p className="text-sm text-muted">No showcase projects posted yet.</p>
           </div>
         )
       ) : student.notes && student.notes.length > 0 ? (
@@ -170,33 +170,33 @@ export default function Profile() {
           ))}
         </div>
       ) : (
-        <div className="py-16 text-center bg-slate-900/40 border border-slate-800 rounded-3xl">
-          <p className="text-sm text-slate-400">No course notes uploaded yet.</p>
+        <div className="py-16 text-center bg-surface/40 border border-line rounded-3xl">
+          <p className="text-sm text-muted">No course notes uploaded yet.</p>
         </div>
       )}
 
       {/* Edit Profile Modal */}
       {showEditModal && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-start sm:items-center justify-center overflow-y-auto p-2 sm:p-4">
-          <div className="bg-slate-900 border border-slate-800 w-full max-w-md max-h-[calc(100dvh-1rem)] overflow-y-auto rounded-2xl sm:rounded-3xl p-4 sm:p-8 shadow-2xl relative">
+          <div className="bg-surface border border-line w-full max-w-md max-h-[calc(100dvh-1rem)] overflow-y-auto rounded-2xl sm:rounded-3xl p-4 sm:p-8 shadow-2xl relative">
             <button
               onClick={() => { setAvatarFile(null); setShowEditModal(false); }}
-              className="absolute top-5 right-5 text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800"
+              className="absolute top-5 right-5 text-muted hover:text-ink p-1 rounded-lg hover:bg-panel"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="text-xl font-extrabold text-white mb-4">Edit Profile</h3>
+            <h3 className="text-xl font-extrabold text-ink mb-4">Edit Profile</h3>
 
             {profileError && (
-              <div className="mb-4 p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-400 text-xs font-medium">
+              <div className="mb-4 p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-600 text-xs font-medium">
                 {profileError}
               </div>
             )}
 
             <form onSubmit={handleUpdateProfile} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
+                <label className="block text-xs font-bold text-ink uppercase mb-1">
                   Full Name
                 </label>
                 <input
@@ -204,12 +204,12 @@ export default function Profile() {
                   required
                   value={editForm.name}
                   onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
-                  className="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-white text-sm focus:outline-none focus:border-indigo-500"
+                  className="w-full px-4 py-2.5 bg-panel border border-line rounded-xl text-ink text-sm focus:outline-none focus:border-indigo-500"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
+                <label className="block text-xs font-bold text-ink uppercase mb-1">
                   Education / Degree
                 </label>
                 <input
@@ -217,12 +217,12 @@ export default function Profile() {
                   value={editForm.education}
                   onChange={(e) => setEditForm({ ...editForm, education: e.target.value })}
                   placeholder="e.g. B.Tech Computer Science"
-                  className="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-white text-sm focus:outline-none focus:border-indigo-500"
+                  className="w-full px-4 py-2.5 bg-panel border border-line rounded-xl text-ink text-sm focus:outline-none focus:border-indigo-500"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
+                <label className="block text-xs font-bold text-ink uppercase mb-1">
                   Skills (comma separated)
                 </label>
                 <input
@@ -230,31 +230,31 @@ export default function Profile() {
                   value={editForm.skills}
                   onChange={(e) => setEditForm({ ...editForm, skills: e.target.value })}
                   placeholder="React, Node.js, Python, Java"
-                  className="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-white text-sm focus:outline-none focus:border-indigo-500"
+                  className="w-full px-4 py-2.5 bg-panel border border-line rounded-xl text-ink text-sm focus:outline-none focus:border-indigo-500"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
+                <label className="block text-xs font-bold text-ink uppercase mb-1">
                   Bio
                 </label>
                 <textarea
                   rows={3}
                   value={editForm.bio}
                   onChange={(e) => setEditForm({ ...editForm, bio: e.target.value })}
-                  className="w-full px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-white text-sm focus:outline-none focus:border-indigo-500"
+                  className="w-full px-4 py-2.5 bg-panel border border-line rounded-xl text-ink text-sm focus:outline-none focus:border-indigo-500"
                 ></textarea>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
+                <label className="block text-xs font-bold text-ink uppercase mb-1">
                   Profile Picture Avatar
                 </label>
                 <input
                   type="file"
                   accept="image/*"
                   onChange={(e) => setAvatarFile(e.target.files[0])}
-                  className="w-full text-xs text-slate-400 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-indigo-600 file:text-white hover:file:bg-indigo-500"
+                  className="w-full text-xs text-muted file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-indigo-600 file:text-white hover:file:bg-indigo-500"
                 />
               </div>
 

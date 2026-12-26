@@ -30,7 +30,7 @@ export default function MessageBubble({ message, isOwn, onEdit, onDelete }) {
             <img
               src={getMediaUrl(message.senderId.profilePic)}
               alt=""
-              className="w-7 h-7 rounded-full object-cover border border-slate-700"
+              className="w-7 h-7 rounded-full object-cover border border-line"
               onError={(e) => { e.currentTarget.style.display = 'none'; }}
             />
           ) : (
@@ -45,36 +45,36 @@ export default function MessageBubble({ message, isOwn, onEdit, onDelete }) {
         className={`max-w-[78vw] sm:max-w-md px-3 sm:px-4 py-2.5 rounded-2xl shadow-md text-sm leading-relaxed ${
           isOwn
             ? 'bg-indigo-600 text-white rounded-br-none'
-            : 'bg-slate-800 text-slate-100 border border-slate-700/60 rounded-bl-none'
+            : 'bg-panel text-ink border border-line/60 rounded-bl-none'
         }`}
       >
         {!isOwn && message.senderId?.name && (
-          <span className="block text-[10px] font-bold text-indigo-300 mb-0.5">
+          <span className="block text-[10px] font-bold text-primary-strong mb-0.5">
             {message.senderId.name}
           </span>
         )}
 
         {editing ? <form onSubmit={save} className="space-y-2">
-          <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={10000} className="w-full rounded-lg bg-slate-900 p-2 text-white" />
+          <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={10000} className="w-full rounded-lg bg-surface p-2 text-ink" />
           <div className="flex gap-3 text-xs"><button disabled={saving || !text.trim()}>Save</button><button type="button" onClick={() => setEditing(false)}>Cancel</button></div>
         </form> : <p className="whitespace-pre-wrap break-words">{message.text}</p>}
 
-        <div className={`flex items-center justify-end gap-1 mt-1 text-[10px] ${isOwn ? 'text-indigo-200' : 'text-slate-400'}`}>
+        <div className={`flex items-center justify-end gap-1 mt-1 text-[10px] ${isOwn ? 'text-primary-strong' : 'text-muted'}`}>
           <span>{formattedTime}</span>
           {message.editedAt && <span>edited</span>}
           {isOwn && (
             <span>
               {message.status === 'read' ? (
-                <CheckCheck className="w-3.5 h-3.5 text-cyan-300 inline" />
+                <CheckCheck className="w-3.5 h-3.5 text-primary-strong inline" />
               ) : message.status === 'delivered' ? (
-                <CheckCheck className="w-3.5 h-3.5 text-indigo-200 inline" />
+                <CheckCheck className="w-3.5 h-3.5 text-primary-strong inline" />
               ) : (
-                <Check className="w-3.5 h-3.5 text-indigo-200 inline" />
+                <Check className="w-3.5 h-3.5 text-primary-strong inline" />
               )}
             </span>
           )}
         </div>
-        {isOwn && !editing && onEdit && <div className="mt-1 flex justify-end gap-3 text-[10px] text-indigo-100">
+        {isOwn && !editing && onEdit && <div className="mt-1 flex justify-end gap-3 text-[10px] text-primary-strong">
           <button onClick={() => { setText(message.text); setEditing(true); }}>Edit</button>
           <button onClick={remove}>Delete</button>
         </div>}

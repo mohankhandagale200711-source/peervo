@@ -56,15 +56,15 @@ export function ToastProvider({ children }) {
   return <ToastContext.Provider value={{ notify, confirm }}>
     {children}
     <div className="fixed bottom-4 left-3 right-3 sm:left-auto sm:right-4 z-[100] flex w-auto sm:max-w-sm flex-col gap-2" style={{ bottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))' }} aria-live="polite">
-      {toasts.map((toast) => <div key={toast.id} className={`rounded-xl border px-4 py-3 text-sm text-white shadow-xl ${toast.kind === 'error' ? 'border-rose-500 bg-rose-950' : 'border-emerald-500 bg-slate-900'}`}>
+      {toasts.map((toast) => <div key={toast.id} className={`rounded-xl border px-4 py-3 text-sm text-ink shadow-xl ${toast.kind === 'error' ? 'border-rose-500 bg-rose-950' : 'border-emerald-500 bg-surface'}`}>
         <button onClick={() => dismiss(toast.id)} className="float-right ml-4" aria-label="Dismiss notification">×</button>{toast.message}
       </div>)}
     </div>
     {question && <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/70 p-4" role="alertdialog" aria-modal="true" aria-label="Confirm action">
-      <div className="w-full max-w-sm rounded-2xl border border-slate-700 bg-slate-900 p-6 text-white shadow-xl">
+      <div className="w-full max-w-sm rounded-2xl border border-line bg-surface p-6 text-ink shadow-xl">
         <p className="mb-5">{question}</p>
         <div className="flex justify-end gap-3">
-          <button autoFocus onClick={() => answer(false)} className="rounded-lg bg-slate-700 px-4 py-2">Cancel</button>
+          <button autoFocus onClick={() => answer(false)} className="rounded-lg bg-line px-4 py-2">Cancel</button>
           <button onClick={() => answer(true)} className="rounded-lg bg-rose-600 px-4 py-2">Confirm</button>
         </div>
       </div>
