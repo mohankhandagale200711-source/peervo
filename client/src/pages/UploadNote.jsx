@@ -71,7 +71,7 @@ export default function UploadNote() {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form noValidate onSubmit={handleSubmit} className="space-y-5">
           <div>
             <label className="block text-xs font-bold text-ink uppercase tracking-wider mb-1.5">
               Note Title *

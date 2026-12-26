@@ -397,7 +397,7 @@ export default function Chat() {
 
             <h3 className="text-xl font-extrabold text-ink mb-4">Create Team Group Chat</h3>
 
-            <form onSubmit={handleCreateGroup} className="space-y-4">
+            <form noValidate onSubmit={handleCreateGroup} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-ink uppercase mb-1">
                   Group / Team Name *

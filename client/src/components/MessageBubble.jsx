@@ -76,7 +76,7 @@ export default function MessageBubble({ message, isOwn, onEdit, onDelete }) {
         )}
 
         {editing ? (
-          <form onSubmit={save} className="space-y-2 min-w-[200px]">
+          <form noValidate onSubmit={save} className="space-y-2 min-w-[200px]">
             <textarea
               value={text}
               onChange={(e) => setText(e.target.value)}

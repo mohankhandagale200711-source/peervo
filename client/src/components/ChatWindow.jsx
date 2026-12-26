@@ -462,6 +462,7 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
         </div>
       )}
       <form
+        noValidate
         onSubmit={handleSend}
         className="p-2.5 sm:p-3.5 bg-white border-t border-line flex items-center gap-2.5"
         style={{ paddingBottom: 'calc(0.65rem + env(safe-area-inset-bottom, 0px))' }}

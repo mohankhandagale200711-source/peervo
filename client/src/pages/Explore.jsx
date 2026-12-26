@@ -229,7 +229,7 @@ export default function Explore() {
               </div>
             )}
 
-            <form onSubmit={handleCreateProject} className="space-y-4">
+            <form noValidate onSubmit={handleCreateProject} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-ink uppercase mb-1">
                   Project Title *

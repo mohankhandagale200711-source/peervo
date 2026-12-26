@@ -210,7 +210,7 @@ export default function Register() {
 
         {/* STEP 1: Registration Form */}
         {step === 1 && (
-          <form onSubmit={handleSendOtp} className="space-y-4">
+          <form noValidate onSubmit={handleSendOtp} className="space-y-4">
             <div>
               <label className="block text-xs font-bold text-ink uppercase tracking-wider mb-1">
                 Full Name *
@@ -364,7 +364,7 @@ export default function Register() {
 
         {/* STEP 2: OTP Verification Screen */}
         {step === 2 && (
-          <form onSubmit={handleVerifyOtp} className="space-y-5">
+          <form noValidate onSubmit={handleVerifyOtp} className="space-y-5">
             <div className="p-4 bg-canvas/80 border border-indigo-500/30 rounded-2xl text-center">
               <p className="text-xs text-muted">Verification code sent to:</p>
               <div className="flex items-center justify-center gap-2 mt-1">

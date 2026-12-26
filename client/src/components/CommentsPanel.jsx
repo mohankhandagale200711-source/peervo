@@ -75,7 +75,7 @@ export default function CommentsPanel({ type, itemId }) {
     {loading ? <p className="text-xs text-muted">Loading comments…</p> : error ? <p role="alert" className="text-xs text-rose-600">{error} <button onClick={() => setLoadAttempt((n) => n + 1)} className="underline">Retry</button></p> :
       comments.length === 0 ? <p className="text-xs text-muted">Be the first to comment.</p> : comments.filter((c) => !c.parentId).map((root) =>
         <Fragment key={root._id}>{renderComment(root)}{comments.filter((c) => c.parentId === root._id).map((c) => renderComment(c, true))}</Fragment>)}
-    {user && !loading && !error && <form onSubmit={submit} className="space-y-2">
+    {user && !loading && !error && <form noValidate onSubmit={submit} className="space-y-2">
       {(replyTo || editing) && <div className="text-xs text-primary-strong">{editing ? 'Editing comment' : 'Replying to comment'} <button type="button" onClick={reset} className="underline">Cancel</button></div>}
       <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} placeholder="Write a comment…" required className="w-full rounded-xl bg-panel p-3 text-sm text-ink" />
       <button disabled={busy || !text.trim()} className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{editing ? 'Save edit' : 'Post comment'}</button>

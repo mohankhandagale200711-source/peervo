@@ -207,7 +207,7 @@ export default function Profile() {
               </div>
             )}
 
-            <form onSubmit={handleUpdateProfile} className="space-y-4">
+            <form noValidate onSubmit={handleUpdateProfile} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-ink uppercase mb-1">
                   Full Name
