@@ -261,7 +261,10 @@ export default function Register() {
                     minLength={6}
                     maxLength={8}
                     value={formData.password}
-                    onChange={handleChange}
+                    onChange={(e) => setFormData((current) => ({
+                      ...current,
+                      password: e.target.value.slice(0, 8),
+                    }))}
                     placeholder="Create password"
                     className="input-field py-2.5 pl-11 pr-4 bg-canvas/70 border-line text-ink rounded-xl w-full focus:border-indigo-500"
                   />
@@ -281,7 +284,10 @@ export default function Register() {
                     minLength={6}
                     maxLength={8}
                     value={formData.confirmPassword}
-                    onChange={handleChange}
+                    onChange={(e) => setFormData((current) => ({
+                      ...current,
+                      confirmPassword: e.target.value.slice(0, 8),
+                    }))}
                     placeholder="Confirm password"
                     className={`input-field py-2.5 pl-11 pr-4 bg-canvas/70 text-ink rounded-xl w-full focus:border-indigo-500 ${
                       formData.confirmPassword &&

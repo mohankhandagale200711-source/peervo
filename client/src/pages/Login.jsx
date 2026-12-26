@@ -23,7 +23,7 @@ export default function Login() {
       setError('Please enter a valid email address.');
       return;
     }
-    const passwordError = validateRequiredText(password, 'Password', 128);
+    const passwordError = validateRequiredText(password, 'Password', 8);
     if (passwordError) {
       setSubmitting(false);
       setError(passwordError);
@@ -149,8 +149,10 @@ export default function Login() {
               <input
                 type="password"
                 required
+                minLength={6}
+                maxLength={8}
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => setPassword(e.target.value.slice(0, 8))}
                 placeholder="••••••••"
                 className="input-field py-2.5 pl-11 pr-4"
               />

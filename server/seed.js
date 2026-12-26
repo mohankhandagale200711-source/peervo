@@ -25,7 +25,7 @@ const seedData = async () => {
     console.log('Connected to MongoDB for non-destructive seeding...');
 
     const salt = await bcrypt.genSalt(10);
-    const passwordHash = await bcrypt.hash('password123', salt);
+    const passwordHash = await bcrypt.hash('pass123', salt);
 
     // 1. Upsert System AI Assistant Bot User
     const aiUser = await User.findOneAndUpdate(
