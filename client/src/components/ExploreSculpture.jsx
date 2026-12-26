@@ -33,10 +33,12 @@ function createSculpture() {
     const twist = 2 * t + 0.35;
     const a = normal.map((value, k) => Math.cos(twist) * value + Math.sin(twist) * binormal[k]);
     const b = normal.map((value, k) => -Math.sin(twist) * value + Math.cos(twist) * binormal[k]);
+    const width = 0.48 + 0.12 * Math.sin(3 * t + 0.5);
+    const depth = 0.27 + 0.055 * Math.cos(4 * t - 0.6);
     for (let j = 0; j < SIDES; j++) {
       const v = TAU * j / SIDES;
-      points.push(origin.map((value, k) => value + 0.49 * Math.cos(v) * a[k] + 0.23 * Math.sin(v) * b[k]));
-      outward.push(a.map((value, k) => Math.cos(v) * value / 0.49 + Math.sin(v) * b[k] / 0.23));
+      points.push(origin.map((value, k) => value + width * Math.cos(v) * a[k] + depth * Math.sin(v) * b[k]));
+      outward.push(a.map((value, k) => Math.cos(v) * value / width + Math.sin(v) * b[k] / depth));
     }
   }
   const at = (i, j) => points[((i + RINGS) % RINGS) * SIDES + (j + SIDES) % SIDES];
@@ -99,21 +101,28 @@ const fragmentShader = `
     vec3 n = normalize(vNormal);
     vec3 view = normalize(vec3(-vPosition.xy * 0.035, 1.0));
     vec3 reflection = reflect(-view, n);
-    vec3 key = normalize(vec3(-0.55, 0.85, 1.0));
-    vec3 rim = normalize(vec3(0.85, 0.3, 0.55));
-    float diffuse = max(dot(n, key), 0.0);
-    float fresnel = pow(1.0 - max(dot(n, view), 0.0), 3.0);
-    float softbox = pow(max(dot(reflection, normalize(vec3(-0.45, 0.8, 1.0))), 0.0), 12.0);
-    float glint = pow(max(dot(reflection, normalize(vec3(0.9, 0.35, 0.5))), 0.0), 28.0);
-    float stripDistance = (reflection.y - 0.36) * 5.5;
-    float strip = exp(-stripDistance * stripDistance) * smoothstep(-0.8, 0.4, reflection.z);
-    vec3 color = vec3(0.035, 0.13, 0.43) + diffuse * vec3(0.07, 0.30, 0.47);
-    color += softbox * vec3(0.48, 0.55, 0.52) + glint * vec3(0.35, 0.60, 0.58);
-    color += strip * vec3(0.12, 0.20, 0.24);
-    color += fresnel * mix(vec3(0.08, 0.20, 0.28), vec3(0.24, 0.19, 0.38), max(dot(n, rim), 0.0));
-    float grain = cos(vBand * 6.2831853 * 24.0);
-    color *= 0.992 + 0.008 * grain;
-    gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
+    vec3 transmission = refract(-view, n, 0.74);
+    float facing = clamp(dot(n, view), 0.0, 1.0);
+    float fresnel = pow(1.0 - facing, 3.2);
+    float flow = sin(vPosition.x * 1.8 + vPosition.y * 2.1 + transmission.y * 7.0);
+    float ripple = cos(transmission.x * 9.0 - vPosition.y * 2.5 + sin(vBand * 6.2831853));
+    float tint = clamp(0.50 + 0.24 * transmission.y + 0.16 * flow + 0.08 * ripple, 0.0, 1.0);
+    vec3 glass = mix(vec3(0.025, 0.16, 0.62), vec3(0.22, 0.78, 1.0), tint);
+    float bandDistance = (reflection.y - 0.36) * 5.0;
+    float band = exp(-bandDistance * bandDistance) * smoothstep(-0.8, 0.4, reflection.z);
+    float thinDistance = (reflection.y + 0.48 + 0.13 * flow) * 15.0;
+    float thinReflection = exp(-thinDistance * thinDistance) * smoothstep(-0.7, 0.5, reflection.z);
+    float softbox = pow(max(dot(reflection, normalize(vec3(-0.45, 0.8, 1.0))), 0.0), 16.0);
+    float glint = pow(max(dot(reflection, normalize(vec3(0.9, 0.35, 0.5))), 0.0), 42.0);
+    vec3 color = glass + band * vec3(0.20, 0.32, 0.35);
+    color += softbox * vec3(0.57, 0.62, 0.59) + glint * vec3(0.50, 0.67, 0.63);
+    color += thinReflection * vec3(0.22, 0.40, 0.43);
+    color = mix(color, vec3(0.05, 0.22, 0.72), (1.0 - smoothstep(0.08, 0.42, facing)) * 0.48);
+    color = mix(color, vec3(0.53, 0.88, 1.0), fresnel * 0.40);
+    float edgeLight = pow(1.0 - facing, 20.0);
+    color += edgeLight * vec3(0.42, 0.39, 0.30);
+    float opacity = 0.68 + 0.31 * fresnel;
+    gl_FragColor = vec4(clamp(color, 0.0, 1.0) * opacity, opacity);
   }
 `;
 
@@ -289,7 +298,7 @@ export default function ExploreSculpture() {
 
   return (
     <div className="relative z-10 h-full w-full">
-      <div aria-hidden="true" className="pointer-events-none absolute bottom-[7%] left-1/2 h-3 w-[48%] -translate-x-1/2 rounded-full bg-[#285CA6]/20 blur-md" />
+      <div aria-hidden="true" className="pointer-events-none absolute bottom-[7%] left-1/2 h-3 w-[48%] -translate-x-1/2 rounded-full bg-[#69BFFF]/30 blur-md" />
       <canvas
         ref={canvasRef}
         role="img"
