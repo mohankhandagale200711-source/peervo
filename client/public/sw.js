@@ -1,8 +1,9 @@
-const CACHE_NAME = 'peervo-v2';
+const CACHE_NAME = 'peervo-v3';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/manifest.json',
+  '/favicon.svg',
 ];
 
 // Install: cache static assets

@@ -1,8 +1,9 @@
 import { useContext, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Compass, FileText, Bookmark, MessageSquare, LogOut, Upload, Sparkles, Menu, X, ShieldCheck } from 'lucide-react';
+import { LayoutDashboard, Compass, FileText, Bookmark, MessageSquare, LogOut, Upload, Menu, X, ShieldCheck } from 'lucide-react';
 import { AuthContext } from '../context/AuthContext';
 import NotificationBell from './NotificationBell';
+import PeervoMark from './PeervoMark';
 import { getMediaUrl } from '../utils/urlHelper';
 import { checkIsAdmin } from '../utils/admin';
 
@@ -18,12 +19,10 @@ const links = [
 function Brand({ onClick }) {
   return (
     <Link to="/" onClick={onClick} className="inline-flex items-center gap-3 rounded-xl" aria-label="Peervo home">
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-on-primary shadow-md">
-        <Sparkles className="h-5 w-5" />
-      </span>
+      <PeervoMark className="h-11 w-11" />
       <span className="flex flex-col leading-tight">
-        <span className="text-xl font-extrabold tracking-tight text-ink">Peervo</span>
-        <span className="text-[10px] font-bold uppercase tracking-widest text-muted">Student Hub</span>
+        <span className="text-[23px] font-extrabold tracking-[-0.055em] text-ink">Peervo</span>
+        <span className="text-[10px] font-semibold tracking-wide text-muted">Student workspace</span>
       </span>
     </Link>
   );

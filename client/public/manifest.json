@@ -4,8 +4,8 @@
   "description": "Student Portfolio, Course Notes Hub, Real-Time Collaboration & AI Platform",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#020617",
-  "theme_color": "#4f46e5",
+  "background_color": "#D3E9FF",
+  "theme_color": "#142d4d",
   "orientation": "portrait-primary",
   "icons": [
     {

@@ -2,7 +2,6 @@ import { useState, useContext, useEffect } from 'react';
 import { AuthContext } from '../context/AuthContext';
 import { useNavigate, Link } from 'react-router-dom';
 import {
-  Sparkles,
   User,
   Mail,
   Lock,
@@ -17,6 +16,7 @@ import {
   Edit2,
   Loader2,
 } from 'lucide-react';
+import PeervoMark from '../components/PeervoMark';
 
 export default function Register() {
   const { sendOtp, verifyOtpAndRegister } = useContext(AuthContext);
@@ -151,13 +151,11 @@ export default function Register() {
 
         {/* Header */}
         <div className="text-center mb-6">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-indigo-600 to-purple-600 flex items-center justify-center text-white mx-auto mb-3 shadow-lg shadow-indigo-600/30">
-            {step === 1 ? (
-              <Sparkles className="w-6 h-6 fill-white" />
-            ) : (
+          {step === 1 ? <PeervoMark className="mx-auto mb-3 h-12 w-12 shadow-md" /> : (
+            <div className="w-12 h-12 rounded-2xl bg-primary flex items-center justify-center text-white mx-auto mb-3 shadow-md">
               <ShieldCheck className="w-6 h-6 text-white" />
-            )}
-          </div>
+            </div>
+          )}
           <h2 className="text-2xl font-extrabold text-ink tracking-tight">
             {step === 1 ? 'Create Student Account' : 'Verify Real Email'}
           </h2>

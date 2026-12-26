@@ -1,7 +1,8 @@
 import { useState, useContext } from 'react';
 import { AuthContext } from '../context/AuthContext';
 import { useNavigate, Link } from 'react-router-dom';
-import { Sparkles, Mail, Lock, ArrowRight, AlertCircle, CheckCircle2, Users } from 'lucide-react';
+import { Mail, Lock, ArrowRight, AlertCircle, CheckCircle2, Users } from 'lucide-react';
+import PeervoMark from '../components/PeervoMark';
 
 export default function Login() {
   const { login } = useContext(AuthContext);
@@ -39,9 +40,7 @@ export default function Login() {
           <div className="absolute -right-24 -top-20 h-72 w-72 rounded-full bg-white/10 blur-2xl" />
           <div className="absolute -bottom-24 -left-20 h-72 w-72 rounded-full bg-emerald-300/20 blur-2xl" />
           <div className="relative">
-            <div className="mb-10 flex h-12 w-12 items-center justify-center rounded-2xl border border-white/20 bg-white/10 shadow-xl backdrop-blur">
-              <Sparkles className="h-6 w-6 fill-white/20 text-white" />
-            </div>
+            <PeervoMark className="mb-10 h-12 w-12" />
             <p className="mb-4 text-xs font-extrabold uppercase tracking-[0.22em] text-on-primary-muted">Your campus, connected</p>
             <h1 className="text-4xl font-extrabold leading-tight tracking-tight text-white">Learn together.<br />Build what’s next.</h1>
             <p className="mt-5 max-w-sm text-sm leading-6 text-on-primary-muted/80">A focused home for student projects, useful notes, and the people who make ideas real.</p>
@@ -57,9 +56,7 @@ export default function Login() {
         <div className="absolute top-0 right-0 w-48 h-48 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none"></div>
 
         <div className="text-center mb-8">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-indigo-600 to-purple-600 flex items-center justify-center text-white mx-auto mb-4 shadow-lg shadow-indigo-600/30">
-            <Sparkles className="w-6 h-6 fill-white" />
-          </div>
+          <PeervoMark className="mx-auto mb-4 h-12 w-12 shadow-md" />
           <h2 className="text-2xl font-extrabold text-ink tracking-tight">Welcome Back</h2>
           <p className="text-sm text-muted mt-1">Sign in to continue your student journey</p>
         </div>
