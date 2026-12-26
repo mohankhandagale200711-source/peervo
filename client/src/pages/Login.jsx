@@ -1,7 +1,7 @@
 import { useState, useContext } from 'react';
 import { AuthContext } from '../context/AuthContext';
 import { useNavigate, Link } from 'react-router-dom';
-import { Mail, Lock, ArrowRight, AlertCircle, CheckCircle2, Users } from 'lucide-react';
+import { Mail, Lock, ArrowRight, AlertCircle, CheckCircle2, Users, GraduationCap, ShieldCheck } from 'lucide-react';
 import PeervoMark from '../components/PeervoMark';
 
 export default function Login() {
@@ -11,14 +11,15 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [portal, setPortal] = useState('student');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setSubmitting(true);
     try {
-      await login(email, password);
-      navigate('/dashboard');
+      const signedInUser = await login(email, password, portal);
+      navigate(portal === 'admin' || signedInUser.isAdmin ? '/admin' : '/dashboard');
     } catch (err) {
       if (err.code === 'ERR_NETWORK' || err.message?.includes('Network Error')) {
         const isLocalDevelopment = ['localhost', '127.0.0.1'].includes(window.location.hostname);
@@ -55,10 +56,51 @@ export default function Login() {
       <div className="relative p-7 sm:p-10">
         <div className="absolute top-0 right-0 w-48 h-48 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none"></div>
 
-        <div className="text-center mb-8">
-          <PeervoMark className="mx-auto mb-4 h-12 w-12 shadow-md" />
-          <h2 className="text-2xl font-extrabold text-ink tracking-tight">Welcome Back</h2>
-          <p className="text-sm text-muted mt-1">Sign in to continue your student journey</p>
+        <div className="mb-6 grid grid-cols-2 gap-2 rounded-2xl border border-line bg-canvas/70 p-1.5" aria-label="Choose login portal">
+          <button
+            type="button"
+            onClick={() => { setPortal('student'); setError(''); }}
+            aria-pressed={portal === 'student'}
+            className={`flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-xs font-bold transition ${
+              portal === 'student'
+                ? 'bg-primary text-on-primary shadow-md shadow-primary/20'
+                : 'text-muted hover:bg-panel hover:text-ink'
+            }`}
+          >
+            <GraduationCap className="h-4 w-4" />
+            Student
+          </button>
+          <button
+            type="button"
+            onClick={() => { setPortal('admin'); setError(''); }}
+            aria-pressed={portal === 'admin'}
+            className={`flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-xs font-bold transition ${
+              portal === 'admin'
+                ? 'bg-slate-900 text-white shadow-md'
+                : 'text-muted hover:bg-panel hover:text-ink'
+            }`}
+          >
+            <ShieldCheck className="h-4 w-4" />
+            Admin
+          </button>
+        </div>
+
+        <div className="mb-7 text-center">
+          <div className={`mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl shadow-md ${
+            portal === 'admin'
+              ? 'bg-slate-900 text-white'
+              : 'bg-gradient-to-tr from-primary to-violet-600 text-on-primary'
+          }`}>
+            {portal === 'admin' ? <ShieldCheck className="h-6 w-6" /> : <PeervoMark className="h-8 w-8" />}
+          </div>
+          <h2 className="text-2xl font-extrabold text-ink tracking-tight">
+            {portal === 'admin' ? 'Admin Portal' : 'Student Portal'}
+          </h2>
+          <p className="mt-1 text-sm text-muted">
+            {portal === 'admin'
+              ? 'Sign in to manage Peervo campus activity'
+              : 'Sign in to continue your student journey'}
+          </p>
         </div>
 
         {error && (
@@ -80,7 +122,7 @@ export default function Login() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="alex@uni.edu"
+                placeholder={portal === 'admin' ? 'admin@peervo.edu' : 'alex@uni.edu'}
                 className="input-field py-2.5 pl-11 pr-4"
               />
             </div>
@@ -108,18 +150,27 @@ export default function Login() {
             disabled={submitting}
             className="primary-button w-full px-4 py-3.5 mt-2"
           >
-            <span>{submitting ? 'Signing in...' : 'Sign In'}</span>
+            <span>{submitting ? 'Signing in...' : portal === 'admin' ? 'Sign in to Admin Portal' : 'Sign in to Student Portal'}</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </form>
 
-        <div className="mt-6 flex items-center justify-center gap-2 text-[11px] text-muted"><Users className="h-3.5 w-3.5 text-primary-strong" />Join students who build together</div>
-        <p className="text-center text-xs text-muted mt-4">
-          Don't have an account?{' '}
-          <Link to="/register" className="text-primary-strong hover:underline font-semibold">
-            Create Profile
-          </Link>
-        </p>
+        {portal === 'student' ? (
+          <>
+            <div className="mt-6 flex items-center justify-center gap-2 text-[11px] text-muted"><Users className="h-3.5 w-3.5 text-primary-strong" />Join students who build together</div>
+            <p className="text-center text-xs text-muted mt-4">
+              Don't have an account?{' '}
+              <Link to="/register" className="text-primary-strong hover:underline font-semibold">
+                Create Profile
+              </Link>
+            </p>
+          </>
+        ) : (
+          <div className="mt-6 flex items-center justify-center gap-2 text-[11px] text-muted">
+            <ShieldCheck className="h-3.5 w-3.5 text-primary-strong" />
+            Authorized administrators only
+          </div>
+        )}
       </div>
       </div>
     </div>

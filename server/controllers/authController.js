@@ -193,10 +193,13 @@ const verifyOtpAndRegister = async (req, res) => {
 // @access  Public
 const loginUser = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password, portal = 'student' } = req.body;
 
     if (!email || !password) {
       return res.status(400).json({ message: 'Please enter both email and password' });
+    }
+    if (!['student', 'admin'].includes(portal)) {
+      return res.status(400).json({ message: 'Invalid login portal.' });
     }
 
     const cleanEmail = email.trim().toLowerCase();
@@ -206,6 +209,13 @@ const loginUser = async (req, res) => {
     const user = await User.findOne({ email: cleanEmail });
 
     if (user && (await bcrypt.compare(password, user.password))) {
+      const admin = isAdminUser(user);
+      if (portal === 'admin' && !admin) {
+        return res.status(403).json({ message: 'This account is not authorized for the admin portal.' });
+      }
+      if (portal === 'student' && admin) {
+        return res.status(403).json({ message: 'Use the Admin Portal to sign in with this account.' });
+      }
       setSessionCookie(res, generateToken(user._id));
       res.json({
         _id: user._id,
