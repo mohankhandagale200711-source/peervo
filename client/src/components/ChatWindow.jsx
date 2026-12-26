@@ -45,7 +45,10 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
     ? null
     : activeChat?.participants?.find((p) => p._id?.toString() !== user?._id?.toString());
 
-  const isOtherUserOnline = otherUser ? onlineUsers.some((id) => id?.toString() === otherUser._id?.toString()) : false;
+  const isAiChat = !activeChat?.isGroup && otherUser?.email === 'ai@peervo.bot';
+  const isOtherUserOnline = otherUser
+    ? isAiChat || onlineUsers.some((id) => id?.toString() === otherUser._id?.toString())
+    : false;
 
   useEffect(() => {
     if (!activeChat) return;
@@ -283,95 +286,121 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
 
   if (!activeChat) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-surface/50 rounded-3xl border border-line min-h-[400px]">
-        <Sparkles className="w-12 h-12 text-primary-strong mb-3 animate-pulse opacity-80" />
-        <h3 className="text-xl font-bold text-ink mb-1">Select a Conversation</h3>
-        <p className="text-sm text-muted max-w-sm">
-          Pick a student profile or group team chat from the sidebar to start real-time messaging.
+      <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-white/90 rounded-3xl border border-line shadow-xl min-h-[400px]">
+        <div className="w-16 h-16 rounded-2xl bg-primary-soft border border-primary/20 flex items-center justify-center text-primary mb-4 shadow-sm">
+          <Sparkles className="w-8 h-8" />
+        </div>
+        <h3 className="text-xl font-extrabold text-ink mb-1.5 tracking-tight">Select a Conversation</h3>
+        <p className="text-sm text-muted max-w-sm leading-relaxed">
+          Choose a student, study group, or <span className="font-semibold text-primary-strong">Peervo AI</span> from the sidebar to message, share code, or start a call.
         </p>
       </div>
     );
   }
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col h-full bg-surface border-0 sm:border border-line rounded-none sm:rounded-3xl overflow-hidden shadow-2xl">
+    <div className="flex-1 min-h-0 flex flex-col h-full bg-white/95 border-0 sm:border border-line rounded-none sm:rounded-3xl overflow-hidden shadow-xl">
       {/* Header */}
-      <div className="p-2.5 sm:p-4 bg-surface/90 border-b border-line flex items-center justify-between gap-2 backdrop-blur-md">
-        <div className="flex items-center gap-2 min-w-0 flex-1">
+      <div className="px-3 py-3 sm:px-5 sm:py-3.5 bg-white border-b border-line flex items-center justify-between gap-2 shadow-sm z-10">
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
           {/* Mobile Back Button */}
           {onBack && (
             <button
               onClick={onBack}
-              className="md:hidden p-2 text-ink hover:text-ink hover:bg-panel rounded-xl transition"
+              className="md:hidden p-2 text-ink hover:bg-panel rounded-xl transition shrink-0"
               title="Back to chats"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
           )}
 
-          {activeChat.isGroup ? (
-            <div className="w-10 h-10 rounded-2xl bg-indigo-600/20 text-primary-strong flex items-center justify-center font-bold">
-              <Users className="w-5 h-5" />
-            </div>
-          ) : otherUser?.profilePic ? (
-            <img src={getMediaUrl(otherUser.profilePic)} alt="" className="w-10 h-10 rounded-2xl object-cover border border-indigo-500/40" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
-          ) : (
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-indigo-600 to-violet-500 text-white font-extrabold flex items-center justify-center text-sm shadow-md">
-              {otherUser?.name?.charAt(0) || 'U'}
-            </div>
-          )}
+          <div className="relative shrink-0">
+            {activeChat.isGroup ? (
+              <div className="w-10 h-10 rounded-2xl bg-primary-soft border border-primary/20 text-primary flex items-center justify-center font-bold">
+                <Users className="w-5 h-5" />
+              </div>
+            ) : isAiChat ? (
+              <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-primary-strong to-cyan-600 text-white flex items-center justify-center shadow-sm">
+                <Sparkles className="w-5 h-5" />
+              </div>
+            ) : otherUser?.profilePic ? (
+              <img
+                src={getMediaUrl(otherUser.profilePic)}
+                alt=""
+                className="w-10 h-10 rounded-2xl object-cover border border-line"
+                onError={(e) => { e.currentTarget.style.display = 'none'; }}
+              />
+            ) : (
+              <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-primary to-indigo-400 text-white font-extrabold flex items-center justify-center text-sm shadow-sm">
+                {otherUser?.name?.charAt(0) || 'U'}
+              </div>
+            )}
+            {!activeChat.isGroup && (
+              <span
+                className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white ${
+                  isOtherUserOnline ? 'bg-emerald-500' : 'bg-slate-300'
+                }`}
+              />
+            )}
+          </div>
 
           <div className="min-w-0">
-            <h3 className="font-bold text-ink text-sm sm:text-base truncate max-w-[34vw] sm:max-w-none">
-              {activeChat.isGroup ? activeChat.chatName : otherUser?.name}
-            </h3>
-            <p className="text-xs text-muted flex items-center gap-1.5">
-              {!activeChat.isGroup && (
-                <span className={`w-2 h-2 rounded-full ${isOtherUserOnline ? 'bg-emerald-500 animate-pulse' : 'bg-line'}`}></span>
+            <div className="flex items-center gap-1.5">
+              <h3 className="font-extrabold text-ink text-sm sm:text-base truncate max-w-[34vw] sm:max-w-none tracking-tight">
+                {activeChat.isGroup ? activeChat.chatName : otherUser?.name}
+              </h3>
+              {isAiChat && (
+                <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-cyan-50 text-cyan-700 border border-cyan-200 shrink-0">
+                  AI Tutor
+                </span>
               )}
+            </div>
+            <p className="text-xs text-muted flex items-center gap-1.5 font-medium">
               {activeChat.isGroup
                 ? `${activeChat.participants.length} team members`
+                : isAiChat
+                ? 'Always available • Powered by Gemini'
                 : isOtherUserOnline
-                ? 'Online'
+                ? 'Active now'
                 : 'Offline'}
             </p>
           </div>
         </div>
 
         {/* Action Header Buttons: Whiteboard, Code Playground, Audio Call, Video Call */}
-        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
             onClick={() => setIsWhiteboardModalOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-panel hover:bg-line text-amber-700 text-xs font-bold border border-line transition"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-bold border border-amber-200/80 transition"
             title="Open Collaborative Real-Time Whiteboard Canvas"
           >
-            <Palette className="w-4 h-4 text-amber-700" />
+            <Palette className="w-4 h-4 text-amber-600" />
             <span className="hidden lg:inline">Whiteboard</span>
           </button>
 
           <button
             onClick={() => setIsCodeModalOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-panel hover:bg-line text-primary-strong text-xs font-bold border border-line transition"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-primary-soft hover:bg-panel text-primary-strong text-xs font-bold border border-primary/20 transition"
             title="Open Live Code Playground"
           >
-            <Code2 className="w-4 h-4 text-primary-strong" />
+            <Code2 className="w-4 h-4 text-primary" />
             <span className="hidden sm:inline">Code</span>
           </button>
 
           <button
             onClick={() => startCall('audio', activeChat)}
-            disabled={activeChat.isGroup || !otherUser}
-            className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white shadow-md shadow-emerald-600/30 transition"
-            title={activeChat.isGroup ? 'Audio call is available in 1-on-1 chats' : 'Start WebRTC Live Audio Voice Call'}
+            disabled={activeChat.isGroup || !otherUser || isAiChat}
+            className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white shadow-sm transition"
+            title={activeChat.isGroup ? 'Audio call is available in 1-on-1 chats' : isAiChat ? 'Audio call is not available with Peervo AI' : 'Start WebRTC Live Audio Voice Call'}
           >
             <Phone className="w-4 h-4" />
           </button>
 
           <button
             onClick={() => startCall('video', activeChat)}
-            disabled={activeChat.isGroup || !otherUser}
-            className="p-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white shadow-md shadow-indigo-600/30 transition"
-            title={activeChat.isGroup ? 'Video call is available in 1-on-1 chats' : 'Start WebRTC Live Video Call & Screen Share'}
+            disabled={activeChat.isGroup || !otherUser || isAiChat}
+            className="p-2 rounded-xl bg-primary hover:bg-primary-strong disabled:opacity-40 disabled:cursor-not-allowed text-white shadow-sm transition"
+            title={activeChat.isGroup ? 'Video call is available in 1-on-1 chats' : isAiChat ? 'Video call is not available with Peervo AI' : 'Start WebRTC Live Video Call & Screen Share'}
           >
             <Video className="w-4 h-4" />
           </button>
@@ -379,12 +408,27 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
       </div>
 
       {/* Messages Feed */}
-      <div ref={messagesContainerRef} className="flex-1 min-h-0 p-3 sm:p-4 overflow-y-auto space-y-2 bg-canvas/40">
-        {messagesLoading && <p className="text-center text-xs text-muted">Loading messages…</p>}
-        {messageLoadError && <div role="alert" className="text-center text-xs text-rose-600">
-          <p>{messageLoadError}</p>
-          <button onClick={() => setMessageLoadAttempt((n) => n + 1)} className="mt-2 underline">Try again</button>
-        </div>}
+      <div
+        ref={messagesContainerRef}
+        className="flex-1 min-h-0 px-3 py-4 sm:px-5 overflow-y-auto bg-gradient-to-b from-surface/80 via-surface/60 to-primary-soft/50"
+      >
+        {messagesLoading && (
+          <div className="py-10 text-center text-xs font-medium text-muted">Loading conversation…</div>
+        )}
+        {messageLoadError && (
+          <div role="alert" className="my-4 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-center text-xs text-rose-600 font-medium">
+            <p>{messageLoadError}</p>
+            <button onClick={() => setMessageLoadAttempt((n) => n + 1)} className="mt-2 font-bold underline">Try again</button>
+          </div>
+        )}
+        {!messagesLoading && !messageLoadError && messages.length === 0 && (
+          <div className="h-full min-h-[180px] flex flex-col items-center justify-center text-center px-4">
+            <p className="text-sm font-bold text-ink">No messages yet</p>
+            <p className="text-xs text-muted mt-1">
+              {isAiChat ? 'Ask a coding, math, or study question to get started.' : 'Send a message to start the conversation.'}
+            </p>
+          </div>
+        )}
         {messages.map((msg, index) => (
           <MessageBubble
             key={msg._id || index}
@@ -400,11 +444,11 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
         ))}
 
         {isTyping && (
-          <div className="flex items-center gap-2 text-xs text-primary-strong italic p-2 bg-panel/40 rounded-xl w-fit">
-            <span className="animate-bounce">●</span>
-            <span className="animate-bounce delay-100">●</span>
-            <span className="animate-bounce delay-200">●</span>
-            <span className="ml-1">typing...</span>
+          <div className="flex items-center gap-1.5 text-xs font-medium text-primary-strong px-3.5 py-2 my-2 bg-white border border-line rounded-2xl rounded-bl-md shadow-sm w-fit">
+            <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" />
+            <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce [animation-delay:120ms]" />
+            <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce [animation-delay:240ms]" />
+            <span className="ml-1">{isAiChat ? 'Peervo AI is thinking…' : 'typing…'}</span>
           </div>
         )}
 
@@ -412,19 +456,30 @@ export default function ChatWindow({ activeChat, onBack, prefillPrompt, onClearP
       </div>
 
       {/* Message Input Form */}
-      {sendError && <p role="alert" className="px-3 py-2 text-sm text-rose-600">{sendError}</p>}
-      <form onSubmit={handleSend} className="p-2 sm:p-3 bg-surface border-t border-line flex items-center gap-2" style={{ paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom, 0px))' }}>
-        <input
-          type="text"
-          value={newMessage}
-          onChange={handleInputChange}
-          placeholder="Type a message..."
-          className="flex-1 px-4 py-2.5 sm:py-3 bg-panel/80 border border-line rounded-2xl text-ink text-sm focus:outline-none focus:border-indigo-500 transition placeholder:text-muted"
-        />
+      {sendError && (
+        <div role="alert" className="px-4 py-2 bg-rose-50 border-t border-rose-200 text-xs font-medium text-rose-600">
+          {sendError}
+        </div>
+      )}
+      <form
+        onSubmit={handleSend}
+        className="p-2.5 sm:p-3.5 bg-white border-t border-line flex items-center gap-2.5"
+        style={{ paddingBottom: 'calc(0.65rem + env(safe-area-inset-bottom, 0px))' }}
+      >
+        <div className="flex-1 flex items-center bg-surface border border-line rounded-2xl focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 transition px-1">
+          <input
+            type="text"
+            value={newMessage}
+            onChange={handleInputChange}
+            placeholder={isAiChat ? 'Ask Peervo AI anything…' : 'Write a message…'}
+            className="flex-1 px-3 py-2.5 sm:py-3 bg-transparent text-ink text-sm focus:outline-none placeholder:text-muted"
+          />
+        </div>
         <button
           type="submit"
           disabled={!newMessage.trim()}
-          className="p-2.5 sm:p-3 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded-2xl transition duration-200 shadow-md shadow-indigo-600/30"
+          aria-label="Send message"
+          className="p-3 bg-primary hover:bg-primary-strong disabled:opacity-45 text-white rounded-2xl transition shadow-md shrink-0"
         >
           <Send className="w-5 h-5" />
         </button>
