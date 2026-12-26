@@ -1,114 +1,145 @@
-"""Generate the transparent Explore sculpture. Requires numpy and Pillow."""
+"""Generate a seamless procedural lunar surface and a static WebGL fallback.
+
+Requires NumPy and Pillow. Run from the repository root.
+"""
 from pathlib import Path
 import math
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageFilter
+
+WIDTH, HEIGHT = 2048, 1024
+RNG = np.random.default_rng(47219)
+LATTICE = RNG.random((64, 64, 64), dtype=np.float32)
+ASSETS = Path(__file__).resolve().parents[1] / "client/src/assets"
 
 
-def unit(vector):
-    return vector / np.linalg.norm(vector)
+def smoothstep(low, high, value):
+    t = np.clip((value - low) / (high - low), 0, 1)
+    return t * t * (3 - 2 * t)
 
 
-def center(t):
-    return np.array([
-        (2 + 0.78 * math.cos(3 * t)) * math.cos(2 * t),
-        (2 + 0.78 * math.cos(3 * t)) * math.sin(2 * t),
-        0.95 * math.sin(3 * t),
-    ])
+def noise(x, y, z):
+    xi, yi, zi = np.floor(x).astype(int), np.floor(y).astype(int), np.floor(z).astype(int)
+    fx, fy, fz = x - xi, y - yi, z - zi
+    fx, fy, fz = (v * v * (3 - 2 * v) for v in (fx, fy, fz))
+    result = np.zeros_like(x, dtype=np.float32)
+    for dx in range(2):
+        for dy in range(2):
+            for dz in range(2):
+                weight = (fx if dx else 1 - fx) * (fy if dy else 1 - fy) * (fz if dz else 1 - fz)
+                result += LATTICE[(xi + dx) % 64, (yi + dy) % 64, (zi + dz) % 64] * weight
+    return result
 
 
-def rotation(x, y, z):
-    x, y, z = map(math.radians, (x, y, z))
-    rx = np.array([[1, 0, 0], [0, math.cos(x), -math.sin(x)], [0, math.sin(x), math.cos(x)]])
-    ry = np.array([[math.cos(y), 0, math.sin(y)], [0, 1, 0], [-math.sin(y), 0, math.cos(y)]])
-    rz = np.array([[math.cos(z), -math.sin(z), 0], [math.sin(z), math.cos(z), 0], [0, 0, 1]])
-    return rz @ ry @ rx
+def make_surface():
+    lon = ((np.arange(WIDTH, dtype=np.float32) + .5) / WIDTH * 2 - 1) * np.pi
+    lat = (.5 - (np.arange(HEIGHT, dtype=np.float32) + .5) / HEIGHT) * np.pi
+    coslat = np.cos(lat)[:, None]
+    x = coslat * np.cos(lon)[None, :]
+    y = np.broadcast_to(np.sin(lat)[:, None], x.shape)
+    z = coslat * np.sin(lon)[None, :]
+
+    basin = .54 * noise(x * 2.2 + 11, y * 2.2 + 8, z * 2.2 + 4)
+    basin += .27 * noise(x * 5.1 + 3, y * 5.1 + 7, z * 5.1 + 19)
+    basin += .13 * noise(x * 11 + 9, y * 11 + 21, z * 11 + 6)
+    basin += .06 * noise(x * 25 + 2, y * 25 + 13, z * 25 + 5)
+    maria = smoothstep(.48, .59, basin)
+    relief = np.zeros((HEIGHT, WIDTH), dtype=np.float32)
+    detail = np.zeros_like(relief)
+    for frequency, strength in [(18, .40), (39, .26), (83, .17), (177, .10), (367, .07)]:
+        layer = noise(x * frequency + 17, y * frequency + 5, z * frequency + 29) - .5
+        detail += layer * strength
+        relief += layer * strength * (1 - .62 * maria)
+    albedo = .72 - .34 * maria + .16 * detail + .10 * (basin - .5)
+    height = .5 + .23 * relief - .07 * maria
+
+    # Spherical craters use a local patch, wrapping across the longitude seam.
+    for crater in range(2200):
+        longitude = RNG.uniform(-np.pi, np.pi)
+        latitude = np.arcsin(RNG.uniform(-1, 1))
+        radius = np.exp(RNG.uniform(np.log(.006), np.log(.14)))
+        age = RNG.uniform(.28, 1.0)
+        has_rays = radius > .05 and age > .75 and crater % 19 == 0
+        reach = radius * (3.6 if has_rays else 1.55)
+        rows = np.flatnonzero(np.abs(lat - latitude) < reach)
+        if not len(rows):
+            continue
+        lon_span = min(np.pi, reach / max(.015, np.cos(latitude) - reach * .4))
+        if lon_span >= np.pi:
+            cols = np.arange(WIDTH)
+        else:
+            center_col = (longitude / (2 * np.pi) + .5) * WIDTH
+            span = int(lon_span / (2 * np.pi) * WIDTH) + 2
+            cols = np.arange(int(center_col) - span, int(center_col) + span + 1) % WIDTH
+        ix = np.ix_(rows, cols)
+        preservation = 1 - .72 * maria[ix]
+        local_lat = lat[rows, None]
+        delta_lon = (lon[None, cols] - longitude + np.pi) % (2 * np.pi) - np.pi
+        dot = np.sin(local_lat) * np.sin(latitude) + np.cos(local_lat) * np.cos(latitude) * np.cos(delta_lon)
+        distance = np.sqrt(np.maximum(0, 2 - 2 * dot)) / radius
+        rim = np.exp(-((distance - 1.0) / (.10 + .08 * (1 - age))) ** 2)
+        bowl = 1 - smoothstep(.58, .98, distance)
+        peak = np.exp(-(distance / .20) ** 2) if radius > .035 else 0
+        height[ix] += age * preservation * (.20 * rim - .20 * bowl + .09 * peak)
+        albedo[ix] += age * preservation * (.065 * rim - .035 * bowl + .035 * peak)
+        if has_rays:
+            angle = np.arctan2(local_lat - latitude, delta_lon * np.cos(latitude))
+            rays = np.maximum(0, np.cos(angle * RNG.integers(13, 28) + crater)) ** 16
+            ejecta = rays * np.exp(-np.maximum(0, distance - 1) * 1.5) * smoothstep(1, 1.2, distance)
+            albedo[ix] += .05 * ejecta
+            height[ix] += .015 * ejecta
+
+    # RGB stores mineral tones. Alpha stores elevation for the live bump shader.
+    albedo = np.clip(albedo, .24, .88)
+    rgb = np.stack((albedo * .96, albedo * .985, albedo * 1.025), axis=-1)
+    rgba = np.concatenate((np.clip(rgb, 0, 1), np.clip(height, .05, .95)[..., None]), axis=-1)
+    return Image.fromarray(np.uint8(rgba * 255), "RGBA")
 
 
-def main():
-    transform = rotation(0, math.degrees(-0.38), 0) @ rotation(math.degrees(0.44), 0, 0) @ rotation(0, 0, math.degrees(-0.26))
-    rings, sides = 520, 80
-    points, normals = [], []
-    for i in range(rings):
-        t = 2 * math.pi * i / rings
-        tangent = unit(center(t + 0.001) - center(t - 0.001))
-        normal = unit(np.cross(tangent, [0, 0, 1]))
-        binormal = unit(np.cross(tangent, normal))
-        twist = 2 * t + 0.35
-        a = math.cos(twist) * normal + math.sin(twist) * binormal
-        b = -math.sin(twist) * normal + math.cos(twist) * binormal
-        width = 0.48 + 0.12 * math.sin(3 * t + 0.5)
-        depth = 0.27 + 0.055 * math.cos(4 * t - 0.6)
-        for j in range(sides):
-            v = 2 * math.pi * j / sides
-            points.append(transform @ (center(t) + width * math.cos(v) * a + depth * math.sin(v) * b))
-            normals.append(transform @ (math.cos(v) / width * a + math.sin(v) / depth * b))
-    points, normals = np.array(points), np.array(normals)
-    grid = points.reshape(rings, sides, 3)
-    tangent = np.roll(grid, -1, axis=0) - np.roll(grid, 1, axis=0)
-    around = np.roll(grid, -1, axis=1) - np.roll(grid, 1, axis=1)
-    surface_normals = np.cross(tangent, around).reshape(-1, 3)
-    surface_normals *= np.where(np.sum(surface_normals * normals, axis=1) < 0, -1, 1)[:, None]
-    normals = surface_normals / np.linalg.norm(surface_normals, axis=1)[:, None]
-    width, height = 1500, 940
-    extent = np.ptp(points[:, :2], axis=0)
-    scale = min(width * 0.87 / extent[0], height * 0.82 / extent[1])
-    midpoint = (points[:, :2].min(axis=0) + points[:, :2].max(axis=0)) / 2
-    screen = np.column_stack((
-        width / 2 + (points[:, 0] - midpoint[0]) * scale,
-        height / 2 - (points[:, 1] - midpoint[1]) * scale,
-    ))
-    image = Image.new("RGBA", (width, height))
-    shadow = Image.new("RGBA", image.size)
-    ImageDraw.Draw(shadow).ellipse((width * .19, height * .88, width * .83, height * .95), fill=(105, 191, 255, 48))
-    image.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(21)))
-    draw = ImageDraw.Draw(image)
-    softbox_direction = unit(np.array([-0.45, 0.8, 1.0]))
-    glint_direction = unit(np.array([0.9, 0.35, 0.5]))
-    faces = []
-    for i in range(rings):
-        for j in range(sides):
-            indices = [i * sides + j, ((i + 1) % rings) * sides + j,
-                       ((i + 1) % rings) * sides + (j + 1) % sides, i * sides + (j + 1) % sides]
-            faces.append((points[indices, 2].mean(), indices))
-    for _, indices in sorted(faces, key=lambda face: face[0]):
-        n = unit(normals[indices].mean(axis=0))
-        position = points[indices].mean(axis=0)
-        view = unit(np.array([-position[0] * .035, -position[1] * .035, 1.0]))
-        reflection = -view + 2 * float(n @ view) * n
-        transmission = -0.74 * view + (0.74 * float(n @ view) - math.sqrt(max(0, 1 - .74 ** 2 * (1 - float(n @ view) ** 2)))) * n
-        facing = np.clip(n @ view, 0, 1)
-        fresnel = (1 - facing) ** 3.2
-        band_position = (indices[0] % sides) / sides
-        flow = math.sin(position[0] * 1.8 + position[1] * 2.1 + transmission[1] * 7)
-        ripple = math.cos(transmission[0] * 9 - position[1] * 2.5 + math.sin(band_position * 2 * math.pi))
-        tint = np.clip(.50 + .24 * transmission[1] + .16 * flow + .08 * ripple, 0, 1)
-        color = (1 - tint) * np.array([.025, .16, .62]) + tint * np.array([.22, .78, 1.0])
-        distance = (reflection[1] - .36) * 5
-        smooth = np.clip((reflection[2] + .8) / 1.2, 0, 1)
-        band = math.exp(-distance * distance) * smooth * smooth * (3 - 2 * smooth)
-        thin_distance = (reflection[1] + .48 + .13 * flow) * 15
-        thin_smooth = np.clip((reflection[2] + .7) / 1.2, 0, 1)
-        thin = math.exp(-thin_distance * thin_distance) * thin_smooth ** 2 * (3 - 2 * thin_smooth)
-        softbox = max(0, float(reflection @ softbox_direction)) ** 16
-        glint = max(0, float(reflection @ glint_direction)) ** 42
-        color += band * np.array([.20, .32, .35]) + softbox * np.array([.57, .62, .59]) + glint * np.array([.50, .67, .63])
-        color += thin * np.array([.22, .40, .43])
-        rim = np.clip((facing - .08) / .34, 0, 1)
-        rim = (1 - rim ** 2 * (3 - 2 * rim)) * .48
-        color = color * (1 - rim) + np.array([.05, .22, .72]) * rim
-        color = color * (1 - fresnel * .40) + np.array([.53, .88, 1.0]) * fresnel * .40
-        color += (1 - facing) ** 20 * np.array([.42, .39, .30])
-        opacity = .68 + .31 * fresnel
-        fill = tuple(int(v) for v in np.clip(color * 255, 0, 255)) + (int(opacity * 255),)
-        polygon = [tuple(screen[k]) for k in indices]
-        draw.polygon(polygon, fill=fill, outline=fill, width=2)
-    output = Path(__file__).resolve().parents[1] / "client/src/assets/explore-sculpture.png"
-    output.parent.mkdir(parents=True, exist_ok=True)
-    image = image.crop((230, 30, 1270, 930))
-    image.resize((832, 720), Image.Resampling.LANCZOS).save(output, optimize=True)
+def rotation(x, y):
+    cx, sx, cy, sy = math.cos(x), math.sin(x), math.cos(y), math.sin(y)
+    rx = np.array([[1, 0, 0], [0, cx, -sx], [0, sx, cx]])
+    ry = np.array([[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]])
+    return ry @ rx
+
+
+def make_fallback(surface):
+    size = 900
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float32)
+    x = (xx - size / 2) / (size * .405)
+    y = (size / 2 - yy) / (size * .405)
+    radius2 = x * x + y * y
+    mask = radius2 < 1
+    z = np.sqrt(np.maximum(0, 1 - radius2))
+    view_normals = np.stack((x, y, z), axis=-1)
+    local = view_normals @ rotation(.25, -.38)
+    u = (np.arctan2(local[..., 2], local[..., 0]) / (2 * np.pi) + .5) % 1
+    v = np.arcsin(np.clip(local[..., 1], -1, 1)) / np.pi + .5
+    tex = np.asarray(surface)
+    row = np.clip(((1 - v) * HEIGHT).astype(int), 0, HEIGHT - 1)
+    col = (u * WIDTH).astype(int) % WIDTH
+    sample = tex[row, col, :3] / 255
+    du = (tex[row, (col + 1) % WIDTH, 3].astype(float) - tex[row, (col - 1) % WIDTH, 3]) / 255
+    dv = (tex[np.maximum(0, row - 1), col, 3].astype(float) - tex[np.minimum(HEIGHT - 1, row + 1), col, 3]) / 255
+    longitude, latitude = (u - .5) * 2 * np.pi, (v - .5) * np.pi
+    tangent = np.stack((-np.sin(longitude), np.zeros_like(u), np.cos(longitude)), axis=-1)
+    bitangent = np.stack((-np.sin(latitude) * np.cos(longitude), np.cos(latitude), -np.sin(latitude) * np.sin(longitude)), axis=-1)
+    local_normal = local - tangent * (du * 3.5 / np.maximum(.18, np.cos(latitude)))[..., None] - bitangent * (dv * 3.5)[..., None]
+    shaded_normal = local_normal @ rotation(.25, -.38).T
+    shaded_normal /= np.linalg.norm(shaded_normal, axis=-1)[..., None]
+    key = np.array([-.35, .45, 1.4])
+    key /= np.linalg.norm(key)
+    light = np.maximum(0, shaded_normal @ key)
+    shade = .32 + .78 * light
+    rim = np.maximum(0, 1 - z) ** 4
+    color = sample * shade[..., None] + rim[..., None] * np.array([.045, .10, .16])
+    rgba = np.concatenate((np.clip(color, 0, 1), mask[..., None].astype(float)), axis=-1)
+    return Image.fromarray(np.uint8(rgba * 255), "RGBA").resize((720, 720), Image.Resampling.LANCZOS)
 
 
 if __name__ == "__main__":
-    main()
+    ASSETS.mkdir(parents=True, exist_ok=True)
+    surface = make_surface()
+    surface.save(ASSETS / "moon-surface.png", optimize=True)
+    make_fallback(surface).save(ASSETS / "explore-sculpture.png", optimize=True)
