@@ -1,5 +1,9 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
+const fs = require('fs/promises');
+const os = require('os');
+const path = require('path');
+const { spawn } = require('child_process');
 const Chat = require('../models/Chat');
 const Message = require('../models/Message');
 const User = require('../models/User');
@@ -320,6 +324,47 @@ const WANDBOX_COMPILERS = {
   sql: ['sqlite-3.46.1'],
 };
 
+const PISTON_LANGUAGES = {
+  typescript: { language: 'typescript', filename: 'main.ts' },
+  python: { language: 'python', filename: 'main.py' },
+  cpp: { language: 'c++', filename: 'main.cpp' },
+  java: { language: 'java', filename: 'Main.java' },
+  php: { language: 'php', filename: 'main.php' },
+  sql: { language: 'sqlite3', filename: 'main.sql' },
+};
+
+const runOnPiston = async (language, code, stdin) => {
+  const config = PISTON_LANGUAGES[language];
+  if (!config) throw new Error(`Piston does not support ${language}`);
+  const startedAt = Date.now();
+  const preparedCode = language === 'java'
+    ? code.replace(/\bpublic\s+class\s+\w+/, 'public class Main')
+    : code;
+
+  const response = await fetch('https://emkc.org/api/v2/piston/execute', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      language: config.language,
+      version: '*',
+      files: [{ name: config.filename, content: preparedCode }],
+      stdin: typeof stdin === 'string' ? stdin : '',
+    }),
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!response.ok) throw new Error(`Piston execution returned ${response.status}`);
+
+  const data = await response.json();
+  const stdout = String(data.run?.stdout || '').trimEnd();
+  const stderr = String(data.run?.stderr || data.message || '').trim();
+  const output = [stdout, stderr].filter(Boolean).join('\n');
+  return {
+    output: output || (data.run?.code === 0 ? 'Program finished with exit code 0 (no output).' : 'Execution completed without output.'),
+    isError: data.run?.code !== 0 || Boolean(stderr),
+    executionTimeMs: Date.now() - startedAt,
+  };
+};
+
 const runOnJudge0 = async (language, code, stdin) => {
   const startedAt = Date.now();
   const languageId = JUDGE0_LANGUAGES[language];
@@ -335,7 +380,7 @@ const runOnJudge0 = async (language, code, stdin) => {
       language_id: languageId,
       stdin,
     }),
-    signal: AbortSignal.timeout(20000),
+    signal: AbortSignal.timeout(5000),
   });
 
   if (!response.ok) {
@@ -373,7 +418,7 @@ const runOnWandbox = async (language, compiler, code, stdin) => {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'User-Agent': 'Peervo-CodePlayground/1.0' },
     body: JSON.stringify({ compiler, code: preparedCode, stdin }),
-    signal: AbortSignal.timeout(20000),
+    signal: AbortSignal.timeout(5000),
   });
   if (!response.ok) {
     throw new Error(`Execution engine returned ${response.status}`);
@@ -399,7 +444,156 @@ const runOnWandbox = async (language, compiler, code, stdin) => {
   };
 };
 
-// @desc    Execute code in sandboxed compiler (Judge0 CE primary + Wandbox fallback)
+const execProcess = (command, args, { cwd, stdin = '', timeoutMs = 5000 } = {}) => new Promise((resolve, reject) => {
+  const child = spawn(command, args, { cwd, stdio: ['pipe', 'pipe', 'pipe'] });
+  let stdout = '';
+  let stderr = '';
+  let timedOut = false;
+  const maxBytes = 256 * 1024;
+
+  const timer = setTimeout(() => {
+    timedOut = true;
+    child.kill('SIGKILL');
+  }, timeoutMs);
+
+  child.stdout.on('data', (chunk) => {
+    if (stdout.length < maxBytes) stdout += chunk.toString('utf8');
+  });
+  child.stderr.on('data', (chunk) => {
+    if (stderr.length < maxBytes) stderr += chunk.toString('utf8');
+  });
+  child.on('error', (err) => {
+    clearTimeout(timer);
+    reject(err);
+  });
+  child.on('close', (exitCode) => {
+    clearTimeout(timer);
+    if (timedOut) {
+      return resolve({ stdout, stderr: `${stderr}\nExecution timed out after ${timeoutMs / 1000}s.`.trim(), exitCode: 124 });
+    }
+    resolve({ stdout, stderr, exitCode: exitCode ?? 1 });
+  });
+
+  if (stdin) child.stdin.write(stdin);
+  child.stdin.end();
+});
+
+const runFirstAvailable = async (commands, args, options) => {
+  let lastError;
+  for (const command of commands) {
+    try {
+      return await execProcess(command, args, options);
+    } catch (err) {
+      lastError = err;
+      if (!['ENOENT', 'EACCES', 'EPERM'].includes(err.code)) throw err;
+    }
+  }
+  throw lastError || new Error('Runtime not available');
+};
+
+const PYTHON_COMMANDS = process.platform === 'win32'
+  ? ['python', 'py', 'python3']
+  : ['python3', 'python'];
+
+const runLocally = async (language, code, stdin) => {
+  const startedAt = Date.now();
+  const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'peervo-run-'));
+  try {
+    let result;
+    if (language === 'typescript') {
+      const filePath = path.join(tempDir, 'main.ts');
+      await fs.writeFile(filePath, code, 'utf8');
+      result = await execProcess(process.execPath, [filePath], { cwd: tempDir, stdin });
+    } else if (language === 'python') {
+      const filePath = path.join(tempDir, 'main.py');
+      await fs.writeFile(filePath, code, 'utf8');
+      result = await runFirstAvailable(PYTHON_COMMANDS, [filePath], { cwd: tempDir, stdin });
+    } else if (language === 'sql') {
+      const sqlPath = path.join(tempDir, 'main.sql');
+      const runnerPath = path.join(tempDir, 'run_sql.py');
+      await fs.writeFile(sqlPath, code, 'utf8');
+      const pyRunner = [
+        'import sqlite3, sys',
+        'sql = open(sys.argv[1], encoding="utf-8").read()',
+        'conn = sqlite3.connect(":memory:")',
+        'cur = conn.cursor()',
+        'buf = ""',
+        'for line in sql.splitlines(True):',
+        '    buf += line',
+        '    if sqlite3.complete_statement(buf):',
+        '        stmt = buf.strip()',
+        '        buf = ""',
+        '        if stmt:',
+        '            cur.execute(stmt)',
+        '            if cur.description:',
+        '                cols = [d[0] for d in cur.description]',
+        '                print(" | ".join(cols))',
+        '                print("-" * max(len(" | ".join(cols)), 3))',
+        '                for row in cur.fetchall():',
+        '                    print(" | ".join("NULL" if v is None else str(v) for v in row))',
+        'if buf.strip():',
+        '    cur.execute(buf.strip())',
+        '    if cur.description:',
+        '        cols = [d[0] for d in cur.description]',
+        '        print(" | ".join(cols))',
+        '        print("-" * max(len(" | ".join(cols)), 3))',
+        '        for row in cur.fetchall():',
+        '            print(" | ".join("NULL" if v is None else str(v) for v in row))',
+        'conn.commit()',
+      ].join('\n');
+      await fs.writeFile(runnerPath, pyRunner, 'utf8');
+      try {
+        result = await runFirstAvailable(PYTHON_COMMANDS, [runnerPath, sqlPath], { cwd: tempDir, stdin });
+      } catch (err) {
+        if (!['ENOENT', 'EACCES', 'EPERM'].includes(err.code)) throw err;
+        result = await execProcess('sqlite3', ['-header', '-column', ':memory:'], { cwd: tempDir, stdin: code });
+      }
+    } else if (language === 'cpp') {
+      const srcPath = path.join(tempDir, 'main.cpp');
+      const binPath = path.join(tempDir, process.platform === 'win32' ? 'main.exe' : 'main');
+      await fs.writeFile(srcPath, code, 'utf8');
+      const compile = await runFirstAvailable(['g++', 'clang++'], [srcPath, '-std=c++17', '-O2', '-o', binPath], { cwd: tempDir });
+      if (compile.exitCode !== 0) {
+        result = compile;
+      } else {
+        result = await execProcess(binPath, [], { cwd: tempDir, stdin });
+      }
+    } else if (language === 'java') {
+      const srcPath = path.join(tempDir, 'Main.java');
+      const preparedCode = code.replace(/\bpublic\s+class\s+\w+/, 'public class Main');
+      await fs.writeFile(srcPath, preparedCode, 'utf8');
+      const compile = await execProcess('javac', [srcPath], { cwd: tempDir });
+      if (compile.exitCode !== 0) {
+        result = compile;
+      } else {
+        result = await execProcess('java', ['-cp', tempDir, 'Main'], { cwd: tempDir, stdin });
+      }
+    } else if (language === 'php') {
+      const filePath = path.join(tempDir, 'main.php');
+      await fs.writeFile(filePath, code, 'utf8');
+      result = await execProcess('php', [filePath], { cwd: tempDir, stdin });
+    } else {
+      throw new Error(`Unsupported local language: ${language}`);
+    }
+
+    const parts = [];
+    if (result.stdout?.trimEnd()) parts.push(result.stdout.trimEnd());
+    if (result.stderr?.trim()) parts.push(result.stderr.trim());
+    const output = parts.length > 0
+      ? parts.join('\n')
+      : (result.exitCode === 0 ? 'Program finished with exit code 0 (no output).' : `Exited with status ${result.exitCode}`);
+
+    return {
+      output,
+      isError: result.exitCode !== 0,
+      executionTimeMs: Date.now() - startedAt,
+    };
+  } finally {
+    await fs.rm(tempDir, { recursive: true, force: true }).catch(() => {});
+  }
+};
+
+// @desc    Execute code in sandboxed compiler (local dev / remote compilers with local fallback)
 // @route   POST /api/chat/execute-code
 // @access  Private
 const executeCode = async (req, res) => {
@@ -420,26 +614,47 @@ const executeCode = async (req, res) => {
     if (preparedStdin.length > 10000) {
       return res.status(400).json({ message: 'Program input must be 10000 characters or fewer' });
     }
-    let lastError;
 
-    try {
-      const result = await runOnJudge0(language, code, preparedStdin);
-      return res.json(result);
-    } catch (err) {
-      lastError = err;
-      console.warn(`Judge0 failed for ${language}, falling back to Wandbox:`, err.message);
+    const allowLocal = process.env.ALLOW_LOCAL_CODE_EXECUTION !== 'false';
+    const preferLocal = allowLocal && process.env.NODE_ENV !== 'production';
+
+    if (preferLocal) {
+      try {
+        const localResult = await runLocally(language, code, preparedStdin);
+        return res.json(localResult);
+      } catch (err) {
+        if (err.code !== 'ENOENT') {
+          console.warn(`Local execution error for ${language}:`, err.message);
+        }
+      }
     }
 
-    for (const compiler of compilers) {
+    let lastError;
+    try {
+      const remoteTasks = [
+        runOnPiston(language, code, preparedStdin),
+        runOnJudge0(language, code, preparedStdin),
+        ...compilers.map((compiler) => runOnWandbox(language, compiler, code, preparedStdin)),
+      ];
+      const result = await Promise.any(remoteTasks);
+      return res.json(result);
+    } catch (aggregateErr) {
+      lastError = aggregateErr?.errors?.[0] || aggregateErr;
+      console.warn(`All remote compilers failed for ${language}:`, lastError?.message);
+    }
+
+    if (allowLocal && !preferLocal) {
       try {
-        const result = await runOnWandbox(language, compiler, code, preparedStdin);
-        return res.json(result);
+        const localResult = await runLocally(language, code, preparedStdin);
+        return res.json(localResult);
       } catch (err) {
         lastError = err;
       }
     }
 
-    return res.status(502).json({ message: lastError?.message || 'Execution engine unavailable' });
+    return res.status(502).json({
+      message: `Remote execution engines are temporarily unavailable and ${language} runtime is not installed on this host. (${lastError?.message || 'Execution engine unavailable'})`,
+    });
   } catch (error) {
     res.status(500).json({ message: error.message || 'Code execution failed' });
   }

@@ -192,6 +192,8 @@ const socketHandler = (io) => {
             await Chat.findByIdAndUpdate(chatId, { lastMessage: aiMessage._id });
             io.to(chatId.toString()).emit('receive_message', { message: aiMessage, chat });
             io.to(userId).emit('receive_message', { message: aiMessage, chat });
+          } catch (aiErr) {
+            console.error('AI reply error:', aiErr.message);
           } finally {
             io.to(userId).emit('stop_typing', chatId.toString());
             io.to(chatId.toString()).emit('stop_typing', chatId.toString());

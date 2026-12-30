@@ -6,7 +6,7 @@ const callGemini = async (fullPrompt) => {
   const geminiApiKey = (process.env.GEMINI_API_KEY || '').trim();
   if (!geminiApiKey) return null;
 
-  const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+  const models = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
   for (const model of models) {
     try {
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiApiKey}`, {
@@ -15,7 +15,7 @@ const callGemini = async (fullPrompt) => {
         body: JSON.stringify({
           contents: [{ parts: [{ text: fullPrompt }] }],
         }),
-        signal: AbortSignal.timeout(20000),
+        signal: AbortSignal.timeout(10000),
       });
 
       const data = await res.json();
@@ -43,14 +43,17 @@ const getAiAnswer = async (userPrompt) => {
   const aiText = await callGemini(`${systemPrompt}\n\nUser Question: ${prompt}`);
   if (aiText) return aiText;
 
-  if (!(process.env.GEMINI_API_KEY || '').trim()) {
+  const hasKey = Boolean((process.env.GEMINI_API_KEY || '').trim());
+  if (!hasKey) {
     console.warn('Peervo AI: GEMINI_API_KEY is not configured; returning fallback response.');
   }
 
   // 2. Fallback response if key is missing or Gemini API is unavailable
-  return `### 🤖 Peervo AI (Offline Fallback)
+  return `### 🤖 Peervo AI (${hasKey ? 'Temporary Fallback' : 'Offline Fallback'})
 
-Live AI responses require \`GEMINI_API_KEY\` to be configured on the backend server.
+${hasKey
+    ? 'Peervo AI could not reach the Gemini service right now. Please try again in a moment.'
+    : 'Live AI responses require `GEMINI_API_KEY` to be configured on the backend server.'}
 
 In the meantime, for **"${prompt}"**:
 1. Break the problem into smaller inputs, core logic, and edge cases.
