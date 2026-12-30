@@ -333,13 +333,21 @@ const PISTON_LANGUAGES = {
   sql: { language: 'sqlite3', filename: 'main.sql' },
 };
 
+const normalizeJavaCode = (code = '') => {
+  let prepared = String(code).replace(/^\uFEFF/, '').trim();
+  if (!prepared) return prepared;
+  prepared = prepared.replace(/\bpublic\s+class\s+\w+/g, 'public class Main');
+  if (!/\bclass\s+Main\b/.test(prepared)) {
+    prepared = `public class Main {\npublic static void main(String[] args) {\n${prepared}\n}\n}`;
+  }
+  return prepared;
+};
+
 const runOnPiston = async (language, code, stdin) => {
   const config = PISTON_LANGUAGES[language];
   if (!config) throw new Error(`Piston does not support ${language}`);
   const startedAt = Date.now();
-  const preparedCode = language === 'java'
-    ? code.replace(/\bpublic\s+class\s+\w+/, 'public class Main')
-    : code;
+  const preparedCode = language === 'java' ? normalizeJavaCode(code) : code;
 
   const response = await fetch('https://emkc.org/api/v2/piston/execute', {
     method: 'POST',
@@ -368,9 +376,7 @@ const runOnPiston = async (language, code, stdin) => {
 const runOnJudge0 = async (language, code, stdin) => {
   const startedAt = Date.now();
   const languageId = JUDGE0_LANGUAGES[language];
-  const preparedCode = language === 'java'
-    ? code.replace(/\bpublic\s+class\s+\w+/, 'public class Main')
-    : code;
+  const preparedCode = language === 'java' ? normalizeJavaCode(code) : code;
 
   const response = await fetch('https://ce.judge0.com/submissions?base64_encoded=false&wait=true', {
     method: 'POST',
@@ -410,9 +416,7 @@ const runOnJudge0 = async (language, code, stdin) => {
 
 const runOnWandbox = async (language, compiler, code, stdin) => {
   const startedAt = Date.now();
-  const preparedCode = language === 'java'
-    ? code.replace(/\bpublic\s+class\b/, 'class')
-    : code;
+  const preparedCode = language === 'java' ? normalizeJavaCode(code) : code;
 
   const response = await fetch('https://wandbox.org/api/compile.json', {
     method: 'POST',
@@ -560,7 +564,7 @@ const runLocally = async (language, code, stdin) => {
       }
     } else if (language === 'java') {
       const srcPath = path.join(tempDir, 'Main.java');
-      const preparedCode = code.replace(/\bpublic\s+class\s+\w+/, 'public class Main');
+      const preparedCode = normalizeJavaCode(code);
       await fs.writeFile(srcPath, preparedCode, 'utf8');
       const compile = await execProcess('javac', [srcPath], { cwd: tempDir });
       if (compile.exitCode !== 0) {
