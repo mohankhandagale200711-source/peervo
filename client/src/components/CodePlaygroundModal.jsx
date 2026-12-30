@@ -395,8 +395,8 @@ echo "Primary Tech: " . implode(", ", $skills);
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-start sm:items-center justify-center overflow-y-auto p-2 sm:p-4">
-      <div className="bg-surface border border-line w-full max-w-5xl max-h-[calc(100dvh-1rem)] rounded-2xl sm:rounded-3xl p-3 sm:p-6 shadow-2xl relative flex flex-col justify-between h-[calc(100dvh-1rem)] sm:h-[85vh] overflow-y-auto">
+    <div className="fixed inset-0 z-50 bg-surface flex flex-col">
+      <div className="bg-surface w-full h-dvh p-3 sm:p-6 relative flex flex-col justify-between overflow-hidden">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line pb-4">
           <div className="flex items-center gap-3">
