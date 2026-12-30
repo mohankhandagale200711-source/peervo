@@ -67,6 +67,7 @@ export default function Register() {
       setError(nameError);
       return;
     }
+    const cleanName = formData.name.trim().replace(/\s+/g, ' ');
     if (!isValidEmail(formData.email)) {
       setError('Please enter a valid email address.');
       return;
@@ -89,7 +90,7 @@ export default function Register() {
     setSubmitting(true);
 
     try {
-      const res = await sendOtp(formData.email, formData.name);
+      const res = await sendOtp(formData.email, cleanName);
       setSuccessMsg(res.message || `Verification code sent to ${formData.email}`);
       if (res.devCode) {
         setDevCode(res.devCode);
@@ -144,6 +145,7 @@ export default function Register() {
     try {
       await verifyOtpAndRegister({
         ...formData,
+        name: formData.name.trim().replace(/\s+/g, ' '),
         otp: otp.trim(),
       });
       navigate('/dashboard');

@@ -9,6 +9,10 @@ const { setSessionCookie, clearSessionCookie } = require('../utils/sessionCookie
 
 const authRateLimits = new Map();
 const MAX_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
+const normalizeName = (name) => String(name || '').trim().replace(/\s+/g, ' ');
+const findUserByName = (name) => User.findOne({
+  name: { $regex: `^${normalizeName(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' },
+});
 const pruneTimer = setInterval(() => {
   const now = Date.now();
   for (const [key, timestamps] of authRateLimits.entries()) {
@@ -47,8 +51,15 @@ const sendOtp = async (req, res) => {
     if (!email || !email.trim()) {
       return res.status(400).json({ message: 'Email address is required' });
     }
+    if (!normalizeName(name)) {
+      return res.status(400).json({ message: 'Full name is required' });
+    }
+    if (normalizeName(name).length > 80) {
+      return res.status(400).json({ message: 'Name must be 80 characters or fewer' });
+    }
 
     const cleanEmail = email.trim().toLowerCase();
+    const cleanName = normalizeName(name);
 
     // Check email format
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -66,6 +77,10 @@ const sendOtp = async (req, res) => {
     if (userExists) {
       return res.status(400).json({ message: 'An account is already registered with this email' });
     }
+    const nameExists = await findUserByName(cleanName);
+    if (nameExists) {
+      return res.status(409).json({ message: 'This full name is already registered. Use another name.' });
+    }
 
     // Generate secure 6-digit OTP
     const otpCode = randomInt(100000, 1000000).toString();
@@ -78,7 +93,7 @@ const sendOtp = async (req, res) => {
     });
 
     // Send the email with OTP
-    const emailResult = await sendOtpEmail(cleanEmail, otpCode, name || 'Student');
+    const emailResult = await sendOtpEmail(cleanEmail, otpCode, cleanName);
 
     if (emailResult.success && !emailResult.simulated) {
       return res.status(200).json({
@@ -116,6 +131,10 @@ const verifyOtpAndRegister = async (req, res) => {
     if (String(name).trim().length > 80) {
       return res.status(400).json({ message: 'Name must be 80 characters or fewer' });
     }
+    const cleanName = normalizeName(name);
+    if (!cleanName) {
+      return res.status(400).json({ message: 'Full name is required' });
+    }
 
     if (typeof confirmPassword !== 'string' || password !== confirmPassword) {
       return res.status(400).json({ message: 'Password and Confirm Password do not match' });
@@ -152,6 +171,10 @@ const verifyOtpAndRegister = async (req, res) => {
     if (userExists) {
       return res.status(400).json({ message: 'An account with this email already exists' });
     }
+    const nameExists = await findUserByName(cleanName);
+    if (nameExists) {
+      return res.status(409).json({ message: 'This full name is already registered. Use another name.' });
+    }
 
     // Hash password
     const salt = await bcrypt.genSalt(10);
@@ -159,7 +182,7 @@ const verifyOtpAndRegister = async (req, res) => {
 
     // Create verified user
     const user = await User.create({
-      name: name.trim(),
+      name: cleanName,
       email: cleanEmail,
       password: hashedPassword,
       bio: bio || '',
