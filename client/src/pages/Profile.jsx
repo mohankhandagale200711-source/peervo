@@ -215,6 +215,7 @@ export default function Profile() {
                 <input
                   type="text"
                   required
+                  maxLength={80}
                   value={editForm.name}
                   onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
                   className="w-full px-4 py-2.5 bg-panel border border-line rounded-xl text-ink text-sm focus:outline-none focus:border-indigo-500"
@@ -227,6 +228,7 @@ export default function Profile() {
                 </label>
                 <input
                   type="text"
+                  maxLength={200}
                   value={editForm.education}
                   onChange={(e) => setEditForm({ ...editForm, education: e.target.value })}
                   placeholder="e.g. B.Tech Computer Science"
@@ -240,6 +242,7 @@ export default function Profile() {
                 </label>
                 <input
                   type="text"
+                  maxLength={300}
                   value={editForm.skills}
                   onChange={(e) => setEditForm({ ...editForm, skills: e.target.value })}
                   placeholder="React, Node.js, Python, Java"
@@ -253,6 +256,7 @@ export default function Profile() {
                 </label>
                 <textarea
                   rows={3}
+                  maxLength={1000}
                   value={editForm.bio}
                   onChange={(e) => setEditForm({ ...editForm, bio: e.target.value })}
                   className="w-full px-4 py-2.5 bg-panel border border-line rounded-xl text-ink text-sm focus:outline-none focus:border-indigo-500"

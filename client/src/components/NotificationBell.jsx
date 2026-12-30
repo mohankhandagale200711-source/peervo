@@ -36,6 +36,16 @@ export default function NotificationBell({ sidebar = false }) {
     setIsOpen((open) => !open);
   };
 
+  const formatNotificationTime = (value) => {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    const diffMinutes = Math.max(0, Math.floor((Date.now() - date.getTime()) / 60000));
+    if (diffMinutes < 1) return 'Just now';
+    if (diffMinutes < 60) return `${diffMinutes}m ago`;
+    if (diffMinutes < 1440) return `${Math.floor(diffMinutes / 60)}h ago`;
+    return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
+  };
+
   return (
     <div className="relative" ref={dropdownRef}>
       <button
@@ -124,7 +134,7 @@ export default function NotificationBell({ sidebar = false }) {
                         : 'commented on your item'}
                     </p>
                     <span className="text-[10px] text-muted mt-1 block">
-                      {new Date(n.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      {formatNotificationTime(n.createdAt)}
                     </span>
                   </div>
 

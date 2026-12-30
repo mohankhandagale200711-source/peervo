@@ -1,6 +1,6 @@
 import { useContext, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Compass, FileText, Bookmark, MessageSquare, LogOut, Upload, Menu, X, ShieldCheck } from 'lucide-react';
+import { LayoutDashboard, Compass, FileText, Bookmark, MessageSquare, LogOut, Upload, Menu, X, ShieldCheck, Code2 } from 'lucide-react';
 import { AuthContext } from '../context/AuthContext';
 import NotificationBell from './NotificationBell';
 import PeervoMark from './PeervoMark';
@@ -13,6 +13,7 @@ const links = [
   { to: '/notes', label: 'Course Notes', icon: FileText },
   { to: '/bookmarks', label: 'Bookmarks', icon: Bookmark },
   { to: '/chat', label: 'Chat & AI', icon: MessageSquare },
+  { to: '/playground', label: 'Code Playground', icon: Code2 },
   { to: '/upload-note', label: 'Upload Note', icon: Upload },
 ];
 
@@ -81,12 +82,12 @@ export default function Navbar() {
   const [openLocation, setOpenLocation] = useState(null);
   const menuOpen = openLocation === location.key;
   const closeMenu = () => setOpenLocation(null);
+  const isAdmin = checkIsAdmin(user);
   const signOut = () => {
     closeMenu();
     logout();
-    navigate('/login');
+    navigate(isAdmin ? '/admin/login' : '/login');
   };
-  const isAdmin = checkIsAdmin(user);
 
   if (!user) {
     return (
@@ -94,7 +95,8 @@ export default function Navbar() {
         <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-8">
           <Brand />
           <div className="flex items-center gap-2">
-            <Link to="/login" className="rounded-xl px-3 py-2 text-sm font-semibold text-ink hover:bg-panel">Sign in</Link>
+            <Link to="/login" className="rounded-xl px-3 py-2 text-sm font-semibold text-ink hover:bg-panel">Student Sign in</Link>
+            <Link to="/admin/login" className="rounded-xl px-3 py-2 text-sm font-semibold text-muted hover:bg-panel hover:text-ink">Admin</Link>
             <Link to="/register" className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-primary hover:bg-primary-strong">Get started</Link>
           </div>
         </div>

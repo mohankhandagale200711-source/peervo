@@ -1,6 +1,6 @@
 import { useContext, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, BookOpen, Bot, FileText, FolderGit2, MessageSquare, Sparkles, Upload, Users } from 'lucide-react';
+import { ArrowRight, BookOpen, Bot, Code2, FileText, FolderGit2, MessageSquare, Sparkles, Upload, Users } from 'lucide-react';
 import API from '../services/api';
 import { AuthContext } from '../context/AuthContext';
 import { SocketContext } from '../context/SocketContext';
@@ -116,6 +116,22 @@ export default function Dashboard() {
           <Upload className="h-4 w-4" /> Upload note
         </Link>
       </header>
+
+      <section aria-label="Quick actions" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[
+          { to: '/explore', label: 'Explore projects', icon: FolderGit2 },
+          { to: '/notes', label: 'Find study notes', icon: BookOpen },
+          { to: '/chat', label: 'Open chat', icon: MessageSquare },
+          { to: '/playground', label: 'Code playground', icon: Code2 },
+        ].map(({ to, label, icon: Icon }) => (
+          <Link key={to} to={to} className="group flex items-center gap-3 rounded-2xl border border-line bg-surface p-3.5 shadow-sm transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg sm:p-4">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-strong transition group-hover:bg-primary group-hover:text-on-primary">
+              <Icon className="h-5 w-5" />
+            </span>
+            <span className="text-sm font-bold text-ink">{label}</span>
+          </Link>
+        ))}
+      </section>
 
       <div className="grid gap-4 lg:grid-cols-[1.8fr_0.8fr]">
         <section className="relative overflow-hidden rounded-3xl border border-[#31567b] bg-gradient-to-br from-[#142d4d] to-[#244f76] p-6 text-white shadow-lg sm:p-8">

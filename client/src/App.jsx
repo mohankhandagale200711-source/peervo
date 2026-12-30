@@ -9,6 +9,7 @@ import { NotificationProvider } from './context/NotificationContext';
 import Navbar from './components/Navbar';
 import SplashScreen from './components/SplashScreen';
 import Login from './pages/Login';
+import AdminLogin from './pages/AdminLogin';
 import Register from './pages/Register';
 import Explore from './pages/Explore';
 import Dashboard from './pages/Dashboard';
@@ -18,6 +19,7 @@ import Bookmarks from './pages/Bookmarks';
 import Profile from './pages/Profile';
 import Chat from './pages/Chat';
 import AdminDashboard from './pages/AdminDashboard';
+import CodePlayground from './pages/CodePlayground';
 
 import { checkIsAdmin } from './utils/admin';
 
@@ -31,7 +33,7 @@ const ProtectedRoute = ({ children }) => {
 const AdminRoute = ({ children }) => {
   const { user, loading } = useContext(AuthContext);
   if (loading) return <div className="p-8 text-center text-muted">Loading Peervo...</div>;
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return <Navigate to="/admin/login" replace />;
   const hasAdminAccess = checkIsAdmin(user);
   if (!hasAdminAccess) return <Navigate to="/explore" replace />;
   return children;
@@ -80,6 +82,7 @@ export default function App() {
                       }
                     />
                     <Route path="/login" element={<Login />} />
+                    <Route path="/admin/login" element={<AdminLogin />} />
                     <Route path="/register" element={<Register />} />
                     
                     <Route
@@ -131,6 +134,14 @@ export default function App() {
                       }
                     />
                     <Route
+                      path="/playground"
+                      element={
+                        <ProtectedRoute>
+                          <CodePlayground />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
                       path="/admin"
                       element={
                         <AdminRoute>
@@ -138,6 +149,7 @@ export default function App() {
                         </AdminRoute>
                       }
                     />
+                    <Route path="*" element={<Navigate to="/" replace />} />
                   </Routes>
               </WorkspaceLayout>
               </CallProvider>

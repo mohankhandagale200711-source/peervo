@@ -321,6 +321,7 @@ const WANDBOX_COMPILERS = {
 };
 
 const runOnJudge0 = async (language, code, stdin) => {
+  const startedAt = Date.now();
   const languageId = JUDGE0_LANGUAGES[language];
   const preparedCode = language === 'java'
     ? code.replace(/\bpublic\s+class\s+\w+/, 'public class Main')
@@ -354,10 +355,16 @@ const runOnJudge0 = async (language, code, stdin) => {
     ? parts.join('\n')
     : (statusId === 3 ? 'Program finished with exit code 0 (no output).' : `Execution status: ${data.status?.description || 'Unknown'}`);
 
-  return { output, isError };
+  return {
+    output,
+    isError,
+    executionTimeMs: Math.round(Number.parseFloat(data.time || '0') * 1000) || Date.now() - startedAt,
+    memoryKb: Number.isFinite(Number(data.memory)) ? Number(data.memory) : undefined,
+  };
 };
 
 const runOnWandbox = async (language, compiler, code, stdin) => {
+  const startedAt = Date.now();
   const preparedCode = language === 'java'
     ? code.replace(/\bpublic\s+class\b/, 'class')
     : code;
@@ -388,6 +395,7 @@ const runOnWandbox = async (language, compiler, code, stdin) => {
   return {
     output,
     isError: data.status !== '0' || Boolean(data.compiler_error),
+    executionTimeMs: Date.now() - startedAt,
   };
 };
 
@@ -404,8 +412,14 @@ const executeCode = async (req, res) => {
     if (typeof code !== 'string' || !code.trim()) {
       return res.status(400).json({ message: 'Code is required' });
     }
+    if (code.length > 50000) {
+      return res.status(400).json({ message: 'Code must be 50000 characters or fewer' });
+    }
 
     const preparedStdin = typeof stdin === 'string' ? stdin : '';
+    if (preparedStdin.length > 10000) {
+      return res.status(400).json({ message: 'Program input must be 10000 characters or fewer' });
+    }
     let lastError;
 
     try {

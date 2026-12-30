@@ -2,7 +2,7 @@ import { useState, useEffect, useContext, useMemo } from 'react';
 import { SocketContext } from '../context/SocketContext';
 import { AuthContext } from '../context/AuthContext';
 import API from '../services/api';
-import { Code2, Play, RefreshCw, X, Sparkles, Terminal, Copy, Check } from 'lucide-react';
+import { Code2, Play, RefreshCw, X, Sparkles, Terminal, Copy, Check, Clock, RotateCcw } from 'lucide-react';
 
 export default function CodePlaygroundModal({ activeChat, isOpen, onClose }) {
   const { user } = useContext(AuthContext);
@@ -13,7 +13,10 @@ export default function CodePlaygroundModal({ activeChat, isOpen, onClose }) {
   const [stdin, setStdin] = useState('');
   const [output, setOutput] = useState('');
   const [copied, setCopied] = useState(false);
+  const [outputCopied, setOutputCopied] = useState(false);
   const [isRunning, setIsRunning] = useState(false);
+  const [executionMeta, setExecutionMeta] = useState(null);
+  const [previewKey, setPreviewKey] = useState(0);
 
   // Starter code templates for 8 languages
   const codeTemplates = useMemo(() => ({
@@ -143,6 +146,8 @@ echo "Primary Tech: " . implode(", ", $skills);
     const newTemplate = codeTemplates[lang] || '';
     setCode(newTemplate);
     setOutput('');
+    setExecutionMeta(null);
+    setPreviewKey((key) => key + 1);
 
     if (socket && activeChat) {
       socket.emit('code_change', {
@@ -167,7 +172,15 @@ echo "Primary Tech: " . implode(", ", $skills);
   };
 
   const handleRunCode = async () => {
+    if (!code.trim()) {
+      setOutput('Execution Error: Add code before running.');
+      setExecutionMeta({ status: 'error', elapsedMs: 0 });
+      return;
+    }
+
     setIsRunning(true);
+    setExecutionMeta(null);
+    const startedAt = performance.now();
     let consoleOutput = [];
 
     try {
@@ -182,6 +195,7 @@ echo "Primary Tech: " . implode(", ", $skills);
         runFn(customConsole);
         const resText = consoleOutput.length > 0 ? consoleOutput.join('\n') : 'Code executed cleanly with no output.';
         setOutput(resText);
+        setExecutionMeta({ status: 'success', elapsedMs: Math.round(performance.now() - startedAt) });
 
         if (socket && activeChat) {
           socket.emit('code_run', {
@@ -194,6 +208,8 @@ echo "Primary Tech: " . implode(", ", $skills);
         }
       } else if (language === 'html') {
         setOutput('Rendered HTML/CSS Preview below.');
+        setExecutionMeta({ status: 'success', elapsedMs: 0 });
+        setPreviewKey((key) => key + 1);
       } else {
         setOutput('Running on compiler...');
         const res = await API.post('/chat/execute-code', {
@@ -203,6 +219,11 @@ echo "Primary Tech: " . implode(", ", $skills);
         });
         const resText = res.data?.output || 'No output.';
         setOutput(resText);
+        setExecutionMeta({
+          status: res.data?.isError ? 'error' : 'success',
+          elapsedMs: res.data?.executionTimeMs ?? Math.round(performance.now() - startedAt),
+          memoryKb: res.data?.memoryKb,
+        });
 
         if (socket && activeChat) {
           socket.emit('code_run', {
@@ -215,6 +236,7 @@ echo "Primary Tech: " . implode(", ", $skills);
         }
       }
     } catch (err) {
+      setExecutionMeta({ status: 'error', elapsedMs: Math.round(performance.now() - startedAt) });
       const status = err.response?.status;
       if (status === 404) {
         setOutput('Execution Error (404): Backend compiler endpoint is not deployed yet on Render. Click "Manual Deploy -> Deploy latest commit" on Render.');
@@ -232,6 +254,29 @@ echo "Primary Tech: " . implode(", ", $skills);
     navigator.clipboard.writeText(code);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+  };
+
+  const copyOutput = () => {
+    if (!output) return;
+    navigator.clipboard.writeText(output);
+    setOutputCopied(true);
+    setTimeout(() => setOutputCopied(false), 2000);
+  };
+
+  const resetCode = () => {
+    const template = codeTemplates[language] || '';
+    setCode(template);
+    setOutput('');
+    setExecutionMeta(null);
+    setPreviewKey((key) => key + 1);
+    if (socket && activeChat) {
+      socket.emit('code_change', {
+        chatId: activeChat._id,
+        code: template,
+        language,
+        senderId: user._id,
+      });
+    }
   };
 
   if (!isOpen) return null;
@@ -280,6 +325,14 @@ echo "Primary Tech: " . implode(", ", $skills);
               {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
             </button>
 
+            <button
+              onClick={resetCode}
+              className="p-2 bg-panel hover:bg-line text-ink rounded-xl transition"
+              title="Reset to starter code"
+            >
+              <RotateCcw className="w-4 h-4" />
+            </button>
+
             <button onClick={onClose} className="p-2 text-muted hover:text-ink rounded-xl hover:bg-panel">
               <X className="w-5 h-5" />
             </button>
@@ -298,6 +351,13 @@ echo "Primary Tech: " . implode(", ", $skills);
             <textarea
               value={code}
               onChange={(e) => handleCodeChange(e.target.value)}
+              onKeyDown={(event) => {
+                if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+                  event.preventDefault();
+                  handleRunCode();
+                }
+              }}
+              maxLength={50000}
               placeholder="Write your code here..."
               spellCheck="false"
               className="flex-1 p-4 bg-transparent text-primary-strong font-mono text-xs sm:text-sm focus:outline-none resize-none leading-relaxed"
@@ -310,13 +370,20 @@ echo "Primary Tech: " . implode(", ", $skills);
               <span className="flex items-center gap-1.5">
                 <Terminal className="w-3.5 h-3.5 text-primary-strong" /> Output Console
               </span>
-              <button onClick={() => setOutput('')} className="hover:text-ink">
-                Clear
-              </button>
+              <div className="flex items-center gap-2">
+                <button onClick={copyOutput} disabled={!output} className="inline-flex items-center gap-1 hover:text-ink disabled:opacity-40">
+                  {outputCopied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+                  {outputCopied ? 'Copied' : 'Copy'}
+                </button>
+                <button onClick={() => { setOutput(''); setExecutionMeta(null); }} className="hover:text-ink">
+                  Clear
+                </button>
+              </div>
             </div>
 
             {language === 'html' ? (
               <iframe
+                key={previewKey}
                 srcDoc={code}
                 title="Preview"
                 sandbox="allow-scripts"
@@ -331,6 +398,7 @@ echo "Primary Tech: " . implode(", ", $skills);
                     </label>
                     <textarea
                       rows={2}
+                      maxLength={10000}
                       value={stdin}
                       onChange={(e) => setStdin(e.target.value)}
                       placeholder="Enter inputs separated by spaces or new lines (e.g. 5 10)"
@@ -348,9 +416,16 @@ echo "Primary Tech: " . implode(", ", $skills);
 
         {/* Footer */}
         <div className="flex items-center justify-between pt-3 border-t border-line">
-          <p className="text-xs text-muted hidden sm:block">
-            Edits are broadcast live to all members in this chat room.
-          </p>
+          <div className="hidden items-center gap-3 text-xs text-muted sm:flex">
+            <span>{executionMeta ? (
+              <span className={`inline-flex items-center gap-1 font-semibold ${executionMeta.status === 'error' ? 'text-rose-500' : 'text-emerald-500'}`}>
+                <Clock className="h-3.5 w-3.5" />
+                {executionMeta.status === 'error' ? 'Failed' : 'Success'} · {executionMeta.elapsedMs} ms
+                {executionMeta.memoryKb ? ` · ${executionMeta.memoryKb} KB` : ''}
+              </span>
+            ) : 'Edits are broadcast live to all members.'}</span>
+            <span className="rounded border border-line bg-panel px-2 py-1 font-mono text-[10px]">Ctrl + Enter</span>
+          </div>
 
           <button
             onClick={handleRunCode}
