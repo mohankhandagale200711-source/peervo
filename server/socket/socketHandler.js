@@ -113,6 +113,30 @@ const socketHandler = (io) => {
         socket.to(chatId.toString()).emit('code_run_sync', { chatId, output, code, language, senderId: userId });
       }
     });
+    socket.on('code_pin', async (payload = {}) => {
+      const { chatId, line, note } = payload || {};
+      if (await getChatForUser(chatId)) {
+        socket.to(chatId.toString()).emit('code_pin_sync', {
+          chatId,
+          line: Number.isInteger(line) && line > 0 ? line : null,
+          note: typeof note === 'string' ? note.slice(0, 240) : '',
+          senderId: userId,
+          senderName: socket.user.name,
+        });
+      }
+    });
+    socket.on('code_explain', async (payload = {}) => {
+      const { chatId, explanation, pinnedLine } = payload || {};
+      if (await getChatForUser(chatId)) {
+        socket.to(chatId.toString()).emit('code_explain_sync', {
+          chatId,
+          explanation: typeof explanation === 'string' ? explanation.slice(0, 12000) : '',
+          pinnedLine: Number.isInteger(pinnedLine) && pinnedLine > 0 ? pinnedLine : null,
+          senderId: userId,
+          senderName: socket.user.name,
+        });
+      }
+    });
     socket.on('whiteboard_draw', async (payload = {}) => {
       const data = payload || {};
       if (await getChatForUser(data.chatId)) {

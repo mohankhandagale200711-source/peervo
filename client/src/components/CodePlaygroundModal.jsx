@@ -1,8 +1,8 @@
-import { useState, useEffect, useContext, useMemo } from 'react';
+import { useState, useEffect, useContext, useMemo, useRef } from 'react';
 import { SocketContext } from '../context/SocketContext';
 import { AuthContext } from '../context/AuthContext';
 import API from '../services/api';
-import { Code2, Play, RefreshCw, X, Sparkles, Terminal, Copy, Check, Clock, RotateCcw } from 'lucide-react';
+import { Code2, Play, RefreshCw, X, Sparkles, Terminal, Copy, Check, Clock, RotateCcw, Pin, MessageSquareText, Bot } from 'lucide-react';
 
 export default function CodePlaygroundModal({ activeChat, isOpen, onClose }) {
   const { user } = useContext(AuthContext);
@@ -17,6 +17,21 @@ export default function CodePlaygroundModal({ activeChat, isOpen, onClose }) {
   const [isRunning, setIsRunning] = useState(false);
   const [executionMeta, setExecutionMeta] = useState(null);
   const [previewKey, setPreviewKey] = useState(0);
+
+  // Live Peer Review Mode state
+  const [pinnedLine, setPinnedLine] = useState(null);
+  const [pinAuthor, setPinAuthor] = useState('');
+  const [pinNote, setPinNote] = useState('');
+  const [pinNoteDraft, setPinNoteDraft] = useState('');
+  const [rightTab, setRightTab] = useState('output'); // 'output' | 'review'
+  const [explanation, setExplanation] = useState('');
+  const [explanationAuthor, setExplanationAuthor] = useState('');
+  const [isExplaining, setIsExplaining] = useState(false);
+
+  const editorRef = useRef(null);
+  const gutterRef = useRef(null);
+
+  const codeLines = useMemo(() => (code ? code.split('\n') : ['']), [code]);
 
   // Starter code templates for 8 languages
   const codeTemplates = useMemo(() => ({
@@ -132,12 +147,36 @@ echo "Primary Tech: " . implode(", ", $skills);
       }
     };
 
+    const handleCodePinSync = (data) => {
+      if (data.chatId?.toString() === activeChat._id?.toString() &&
+          data.senderId?.toString() !== user?._id?.toString()) {
+        setPinnedLine(data.line || null);
+        setPinNote(data.note || '');
+        setPinNoteDraft(data.note || '');
+        setPinAuthor(data.line ? (data.senderName || 'Peer') : '');
+      }
+    };
+
+    const handleCodeExplainSync = (data) => {
+      if (data.chatId?.toString() === activeChat._id?.toString() &&
+          data.senderId?.toString() !== user?._id?.toString()) {
+        setExplanation(data.explanation || '');
+        setExplanationAuthor(data.senderName || 'Peer');
+        if (data.pinnedLine) setPinnedLine(data.pinnedLine);
+        setRightTab('review');
+      }
+    };
+
     socket.on('code_sync', handleCodeSync);
     socket.on('code_run_sync', handleCodeRunSync);
+    socket.on('code_pin_sync', handleCodePinSync);
+    socket.on('code_explain_sync', handleCodeExplainSync);
 
     return () => {
       socket.off('code_sync', handleCodeSync);
       socket.off('code_run_sync', handleCodeRunSync);
+      socket.off('code_pin_sync', handleCodePinSync);
+      socket.off('code_explain_sync', handleCodeExplainSync);
     };
   }, [socket, activeChat, user]);
 
@@ -268,6 +307,12 @@ echo "Primary Tech: " . implode(", ", $skills);
     setCode(template);
     setOutput('');
     setExecutionMeta(null);
+    setPinnedLine(null);
+    setPinNote('');
+    setPinNoteDraft('');
+    setPinAuthor('');
+    setExplanation('');
+    setExplanationAuthor('');
     setPreviewKey((key) => key + 1);
     if (socket && activeChat) {
       socket.emit('code_change', {
@@ -276,6 +321,74 @@ echo "Primary Tech: " . implode(", ", $skills);
         language,
         senderId: user._id,
       });
+      socket.emit('code_pin', { chatId: activeChat._id, line: null, note: '' });
+    }
+  };
+
+  const emitPinUpdate = (nextLine, nextNote) => {
+    if (socket && activeChat) {
+      socket.emit('code_pin', {
+        chatId: activeChat._id,
+        line: nextLine,
+        note: nextNote,
+      });
+    }
+  };
+
+  const handleTogglePinLine = (lineNumber) => {
+    const isUnpinning = pinnedLine === lineNumber;
+    const nextLine = isUnpinning ? null : lineNumber;
+    const nextNote = isUnpinning ? '' : pinNote;
+    setPinnedLine(nextLine);
+    setPinAuthor(nextLine ? 'You' : '');
+    if (isUnpinning) {
+      setPinNote('');
+      setPinNoteDraft('');
+    }
+    emitPinUpdate(nextLine, nextNote);
+  };
+
+  const handleSavePinNote = (e) => {
+    e.preventDefault();
+    if (!pinnedLine) return;
+    const cleanNote = pinNoteDraft.trim();
+    setPinNote(cleanNote);
+    setPinAuthor('You');
+    emitPinUpdate(pinnedLine, cleanNote);
+  };
+
+  const handleExplainCode = async () => {
+    if (!code.trim()) {
+      setExplanation('Add some code first so Peervo AI can explain it.');
+      setRightTab('review');
+      return;
+    }
+
+    setIsExplaining(true);
+    setRightTab('review');
+    try {
+      const res = await API.post('/chat/explain-code', {
+        language,
+        code,
+        output,
+        pinnedLine,
+        question: pinNote || '',
+      });
+      const text = res.data?.explanation || 'No explanation generated.';
+      setExplanation(text);
+      setExplanationAuthor('You');
+
+      if (socket && activeChat) {
+        socket.emit('code_explain', {
+          chatId: activeChat._id,
+          explanation: text,
+          pinnedLine,
+        });
+      }
+    } catch (err) {
+      setExplanation(`Explanation Error: ${err.response?.data?.message || err.message}`);
+    } finally {
+      setIsExplaining(false);
     }
   };
 
@@ -345,43 +458,167 @@ echo "Primary Tech: " . implode(", ", $skills);
           <div className="flex min-h-0 flex-col bg-canvas border border-line rounded-2xl overflow-hidden shadow-inner">
             <div className="bg-surface/80 px-4 py-2 border-b border-line flex items-center justify-between text-xs text-muted font-mono">
               <span>main.{language === 'javascript' ? 'js' : language === 'typescript' ? 'ts' : language === 'html' ? 'html' : language === 'python' ? 'py' : language === 'cpp' ? 'cpp' : language === 'java' ? 'java' : language === 'sql' ? 'sql' : 'php'}</span>
-              <span className="text-[10px] text-primary-strong">● Socket Sync Active</span>
+              <span className="text-[10px] text-primary-strong">
+                {pinnedLine ? `📌 Line ${pinnedLine} pinned` : 'Click line # to pin for review'}
+              </span>
             </div>
 
-            <textarea
-              value={code}
-              onChange={(e) => handleCodeChange(e.target.value)}
-              onKeyDown={(event) => {
-                if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
-                  event.preventDefault();
-                  handleRunCode();
-                }
-              }}
-              maxLength={50000}
-              placeholder="Write your code here..."
-              spellCheck="false"
-              className="flex-1 p-4 bg-transparent text-primary-strong font-mono text-xs sm:text-sm focus:outline-none resize-none leading-relaxed"
-            ></textarea>
-          </div>
-
-          {/* Terminal / Preview Output */}
-          <div className="flex min-h-0 flex-col bg-canvas border border-line rounded-2xl overflow-hidden shadow-inner">
-            <div className="bg-surface/80 px-4 py-2 border-b border-line flex items-center justify-between text-xs text-muted font-mono">
-              <span className="flex items-center gap-1.5">
-                <Terminal className="w-3.5 h-3.5 text-primary-strong" /> Output Console
-              </span>
-              <div className="flex items-center gap-2">
-                <button onClick={copyOutput} disabled={!output} className="inline-flex items-center gap-1 hover:text-ink disabled:opacity-40">
-                  {outputCopied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
-                  {outputCopied ? 'Copied' : 'Copy'}
+            {pinnedLine && (
+              <form onSubmit={handleSavePinNote} className="flex items-center gap-2 border-b border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs">
+                <Pin className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+                <span className="font-bold text-ink shrink-0">
+                  Line {pinnedLine}{pinAuthor ? ` (${pinAuthor})` : ''}:
+                </span>
+                <input
+                  type="text"
+                  maxLength={240}
+                  value={pinNoteDraft}
+                  onChange={(e) => setPinNoteDraft(e.target.value)}
+                  placeholder="Add a review note or question..."
+                  className="min-w-0 flex-1 bg-canvas/80 border border-line rounded-lg px-2 py-1 text-xs text-ink focus:outline-none focus:border-primary"
+                />
+                <button
+                  type="submit"
+                  className="rounded-lg bg-amber-500 px-2.5 py-1 text-[11px] font-bold text-slate-950 hover:bg-amber-400 transition"
+                >
+                  Pin Note
                 </button>
-                <button onClick={() => { setOutput(''); setExecutionMeta(null); }} className="hover:text-ink">
+                <button
+                  type="button"
+                  onClick={() => handleTogglePinLine(pinnedLine)}
+                  className="rounded-lg px-1.5 py-1 text-[11px] font-semibold text-muted hover:text-ink"
+                  title="Unpin line"
+                >
                   Clear
                 </button>
+              </form>
+            )}
+
+            <div className="relative flex flex-1 min-h-0 overflow-hidden">
+              <div
+                ref={gutterRef}
+                aria-label="Code line numbers"
+                className="w-11 shrink-0 select-none overflow-hidden border-r border-line bg-surface/50 py-4 text-right font-mono text-xs sm:text-sm leading-relaxed text-muted"
+              >
+                {codeLines.map((_, idx) => {
+                  const lineNumber = idx + 1;
+                  const isPinned = pinnedLine === lineNumber;
+                  return (
+                    <button
+                      key={lineNumber}
+                      type="button"
+                      onClick={() => handleTogglePinLine(lineNumber)}
+                      title={isPinned ? `Unpin line ${lineNumber}` : `Pin line ${lineNumber} for peer review`}
+                      className={`block w-full px-2 transition ${
+                        isPinned
+                          ? 'bg-amber-500/20 font-extrabold text-amber-500'
+                          : 'hover:bg-panel hover:text-ink'
+                      }`}
+                    >
+                      {isPinned ? `📌${lineNumber}` : lineNumber}
+                    </button>
+                  );
+                })}
               </div>
+
+              <textarea
+                ref={editorRef}
+                value={code}
+                onChange={(e) => handleCodeChange(e.target.value)}
+                onScroll={(e) => {
+                  if (gutterRef.current) gutterRef.current.scrollTop = e.currentTarget.scrollTop;
+                }}
+                onKeyDown={(event) => {
+                  if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+                    event.preventDefault();
+                    handleRunCode();
+                  }
+                }}
+                maxLength={50000}
+                placeholder="Write your code here..."
+                spellCheck="false"
+                className="flex-1 p-4 bg-transparent text-primary-strong font-mono text-xs sm:text-sm focus:outline-none resize-none leading-relaxed overflow-auto"
+              ></textarea>
+            </div>
+          </div>
+
+          {/* Terminal / Preview / AI Peer Review Output */}
+          <div className="flex min-h-0 flex-col bg-canvas border border-line rounded-2xl overflow-hidden shadow-inner">
+            <div className="bg-surface/80 px-3 py-2 border-b border-line flex items-center justify-between text-xs text-muted font-mono">
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setRightTab('output')}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+                    rightTab === 'output' ? 'bg-panel text-ink' : 'text-muted hover:text-ink'
+                  }`}
+                >
+                  <Terminal className="w-3.5 h-3.5 text-primary-strong" /> Output
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRightTab('review')}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+                    rightTab === 'review' ? 'bg-panel text-ink' : 'text-muted hover:text-ink'
+                  }`}
+                >
+                  <Bot className="w-3.5 h-3.5 text-amber-500" /> Peer Review &amp; AI
+                </button>
+              </div>
+              {rightTab === 'output' && (
+                <div className="flex items-center gap-2">
+                  <button onClick={copyOutput} disabled={!output} className="inline-flex items-center gap-1 hover:text-ink disabled:opacity-40">
+                    {outputCopied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+                    {outputCopied ? 'Copied' : 'Copy'}
+                  </button>
+                  <button onClick={() => { setOutput(''); setExecutionMeta(null); }} className="hover:text-ink">
+                    Clear
+                  </button>
+                </div>
+              )}
             </div>
 
-            {language === 'html' ? (
+            {rightTab === 'review' ? (
+              <div className="flex-1 overflow-y-auto p-4 space-y-3 text-xs sm:text-sm">
+                {pinnedLine && (
+                  <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs">
+                    <div className="flex items-center gap-1.5 font-bold text-amber-500">
+                      <MessageSquareText className="h-3.5 w-3.5" />
+                      Pinned Line {pinnedLine}{pinAuthor ? ` • by ${pinAuthor}` : ''}
+                    </div>
+                    <p className="mt-1 font-mono text-ink/90 truncate">
+                      {codeLines[pinnedLine - 1] || '(blank line)'}
+                    </p>
+                    {pinNote && <p className="mt-1 text-muted">Note: “{pinNote}”</p>}
+                  </div>
+                )}
+
+                {isExplaining ? (
+                  <div className="flex items-center gap-2 text-muted font-mono py-4">
+                    <RefreshCw className="h-4 w-4 animate-spin text-primary-strong" />
+                    Analyzing code and generating peer explanation...
+                  </div>
+                ) : explanation ? (
+                  <div className="space-y-2">
+                    {explanationAuthor && (
+                      <p className="text-[11px] font-semibold text-muted">
+                        Requested by {explanationAuthor} • Synced live with room
+                      </p>
+                    )}
+                    <pre className="whitespace-pre-wrap font-sans text-xs sm:text-sm leading-relaxed text-ink">
+                      {explanation}
+                    </pre>
+                  </div>
+                ) : (
+                  <div className="text-muted leading-relaxed space-y-2 py-2">
+                    <p className="font-semibold text-ink">Code-to-Explanation Live Peer Review</p>
+                    <p>1. Click any line number on the left to pin it for your peer.</p>
+                    <p>2. Optionally add a quick review note on the pinned line.</p>
+                    <p>3. Click <strong>Explain with AI</strong> below to get a guided explanation synced to everyone in the session.</p>
+                  </div>
+                )}
+              </div>
+            ) : language === 'html' ? (
               <iframe
                 key={previewKey}
                 srcDoc={code}
@@ -427,14 +664,34 @@ echo "Primary Tech: " . implode(", ", $skills);
             <span className="rounded border border-line bg-panel px-2 py-1 font-mono text-[10px]">Ctrl + Enter</span>
           </div>
 
-          <button
-            onClick={handleRunCode}
-            disabled={isRunning}
-            className="flex items-center gap-2 px-6 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs rounded-xl shadow-lg transition"
-          >
-            {isRunning ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4 fill-white" />}
-            <span>Run Code</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleExplainCode}
+              disabled={isExplaining}
+              className="flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-xl shadow-lg transition disabled:opacity-60"
+            >
+              {isExplaining ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+              <span>
+                {isExplaining
+                  ? 'Explaining...'
+                  : executionMeta?.status === 'error'
+                  ? 'Explain Error'
+                  : pinnedLine
+                  ? `Explain Line ${pinnedLine}`
+                  : 'Explain with AI'}
+              </span>
+            </button>
+
+            <button
+              onClick={handleRunCode}
+              disabled={isRunning}
+              className="flex items-center gap-2 px-6 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs rounded-xl shadow-lg transition"
+            >
+              {isRunning ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4 fill-white" />}
+              <span>Run Code</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

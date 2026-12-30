@@ -445,6 +445,44 @@ const executeCode = async (req, res) => {
   }
 };
 
+const { getCodeExplanation } = require('../services/aiKnowledgeEngine');
+
+const explainCode = async (req, res) => {
+  try {
+    const { language = 'javascript', code, output = '', pinnedLine = null, question = '' } = req.body || {};
+
+    if (typeof code !== 'string' || !code.trim()) {
+      return res.status(400).json({ message: 'Code is required for explanation.' });
+    }
+    if (code.length > 50000) {
+      return res.status(400).json({ message: 'Code must be 50000 characters or fewer.' });
+    }
+    if (typeof output === 'string' && output.length > 10000) {
+      return res.status(400).json({ message: 'Output must be 10000 characters or fewer.' });
+    }
+    if (typeof question === 'string' && question.length > 500) {
+      return res.status(400).json({ message: 'Question must be 500 characters or fewer.' });
+    }
+
+    const parsedPin = Number.isInteger(pinnedLine) && pinnedLine > 0 ? pinnedLine : null;
+    const explanation = await getCodeExplanation({
+      language: String(language || 'javascript'),
+      code,
+      output: typeof output === 'string' ? output : '',
+      pinnedLine: parsedPin,
+      question: typeof question === 'string' ? question.trim() : '',
+    });
+
+    res.json({
+      explanation,
+      pinnedLine: parsedPin,
+      aiConfigured: Boolean((process.env.GEMINI_API_KEY || '').trim()),
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message || 'Could not explain code.' });
+  }
+};
+
 module.exports = {
   accessChat,
   fetchChats,
@@ -452,4 +490,5 @@ module.exports = {
   fetchMessages,
   sendMessage,
   executeCode,
+  explainCode,
 };

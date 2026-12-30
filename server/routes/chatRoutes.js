@@ -7,6 +7,7 @@ const {
   fetchMessages,
   sendMessage,
   executeCode,
+  explainCode,
 } = require('../controllers/chatController');
 const { protect } = require('../middleware/authMiddleware');
 
@@ -22,5 +23,6 @@ router.put('/messages/:id', require('../controllers/messageActions').changeMessa
 router.delete('/messages/:id', require('../controllers/messageActions').changeMessage);
 router.post('/message', sendMessage);
 router.post('/execute-code', executeCode);
+router.post('/explain-code', explainCode);
 
 module.exports = router;
