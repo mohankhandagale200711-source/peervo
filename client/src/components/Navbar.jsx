@@ -13,7 +13,7 @@ const links = [
   { to: '/notes', label: 'Course Notes', icon: FileText },
   { to: '/bookmarks', label: 'Bookmarks', icon: Bookmark },
   { to: '/chat', label: 'Chat & AI', icon: MessageSquare },
-  { to: '/playground', label: 'Code Playground', icon: Code2 },
+  { to: '/playground', label: 'Code Playground', icon: Code2, badge: 'NEW' },
   { to: '/upload-note', label: 'Upload Note', icon: Upload },
 ];
 
@@ -34,14 +34,20 @@ function NavigationLinks({ isAdmin, onNavigate }) {
   const items = isAdmin ? [...links, { to: '/admin', label: 'Admin', icon: ShieldCheck }] : links;
   return (
     <div className="space-y-1">
-      {items.map(({ to, label, icon: Icon }) => {
+      {items.map(({ to, label, icon: Icon, badge }) => {
         const active = pathname === to || (to === '/dashboard' && pathname === '/');
         return (
           <Link key={to} to={to} onClick={onNavigate} aria-current={active ? 'page' : undefined}
             className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${active
               ? 'bg-primary text-on-primary shadow-md'
               : 'text-muted hover:bg-panel hover:text-ink'}`}>
-            <Icon className="h-5 w-5 shrink-0" />{label}
+            <Icon className="h-5 w-5 shrink-0" />
+            <span className="flex-1">{label}</span>
+            {badge && (
+              <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-extrabold tracking-wider ${active ? 'bg-white/20 text-white' : 'bg-emerald-500/10 text-emerald-600'}`}>
+                {badge}
+              </span>
+            )}
           </Link>
         );
       })}
